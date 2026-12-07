@@ -35,6 +35,8 @@ func TestProfileRoundTrip(t *testing.T) {
 
 	addDocker := profile.Override{SkillID: 13, Level: 3}
 	removeGit := profile.Override{SkillID: 233, Remove: true}
+	pickGo := profile.GoalSkill{SkillID: 52, Level: 4, Reason: "Server in Go.", Source: "llm"}
+	pickRedis := profile.GoalSkill{SkillID: 19, Level: 2, Reason: "Presence.", Source: "llm"}
 
 	tests := []struct {
 		name          string
@@ -42,6 +44,7 @@ func TestProfileRoundTrip(t *testing.T) {
 		wantSkills    []profile.SkillLevel
 		wantOverrides []profile.Override // nil means none
 		wantGoal      *profile.Goal
+		wantPicks     []profile.GoalSkill // nil means none
 	}{
 		{name: "new user is empty",
 			ops:        func(*store.Store, int64) error { return nil },
@@ -102,6 +105,23 @@ func TestProfileRoundTrip(t *testing.T) {
 					s.SetGoal(ctx, id, projectGoal))
 			},
 			wantSkills: []profile.SkillLevel{}, wantOverrides: []profile.Override{addDocker}, wantGoal: &projectGoal},
+		{name: "picks come back sorted by skill id",
+			ops: func(s *store.Store, id int64) error {
+				return errors.Join(s.SetGoal(ctx, id, projectGoal), s.SetPicks(ctx, id, []profile.GoalSkill{pickGo, pickRedis}))
+			},
+			wantSkills: []profile.SkillLevel{}, wantGoal: &projectGoal, wantPicks: []profile.GoalSkill{pickRedis, pickGo}},
+		{name: "setting picks replaces the old ones",
+			ops: func(s *store.Store, id int64) error {
+				return errors.Join(s.SetGoal(ctx, id, projectGoal),
+					s.SetPicks(ctx, id, []profile.GoalSkill{pickRedis, pickGo}), s.SetPicks(ctx, id, []profile.GoalSkill{pickGo}))
+			},
+			wantSkills: []profile.SkillLevel{}, wantGoal: &projectGoal, wantPicks: []profile.GoalSkill{pickGo}},
+		{name: "a goal change clears the picks",
+			ops: func(s *store.Store, id int64) error {
+				return errors.Join(s.SetGoal(ctx, id, projectGoal), s.SetPicks(ctx, id, []profile.GoalSkill{pickGo}),
+					s.SetGoal(ctx, id, roleGoal))
+			},
+			wantSkills: []profile.SkillLevel{}, wantGoal: &roleGoal},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -121,7 +141,12 @@ func TestProfileRoundTrip(t *testing.T) {
 			if wantOverrides == nil {
 				wantOverrides = []profile.Override{}
 			}
-			want := profile.Profile{ID: id, Name: "Ada", Skills: tt.wantSkills, Overrides: wantOverrides, Goal: tt.wantGoal}
+			wantPicks := tt.wantPicks
+			if wantPicks == nil {
+				wantPicks = []profile.GoalSkill{}
+			}
+			want := profile.Profile{ID: id, Name: "Ada", Skills: tt.wantSkills, Overrides: wantOverrides,
+				Goal: tt.wantGoal, Picks: wantPicks}
 			if !reflect.DeepEqual(got, want) {
 				t.Errorf("Profile = %+v (goal %+v)\nwant      %+v (goal %+v)", got, got.Goal, want, want.Goal)
 			}
@@ -247,6 +272,7 @@ func TestMissingUser(t *testing.T) {
 		{"Path", func() error { _, err := s.Path(ctx, 42); return err }},
 		{"SavePath", func() error { return s.SavePath(ctx, 42, nil) }},
 		{"CompleteStep", func() error { return s.CompleteStep(ctx, 42, 13) }},
+		{"SetPicks", func() error { return s.SetPicks(ctx, 42, nil) }},
 	}
 	for _, c := range calls {
 		t.Run(c.name, func(t *testing.T) {

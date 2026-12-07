@@ -13,6 +13,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/infodatasciencelab/learnpath-go/internal/agent"
 	"github.com/infodatasciencelab/learnpath-go/internal/profile"
 	"github.com/infodatasciencelab/learnpath-go/internal/roadmap"
 	"github.com/infodatasciencelab/learnpath-go/internal/roles"
@@ -36,6 +37,13 @@ type Profiles interface {
 	Path(ctx context.Context, userID int64) ([]roadmap.Step, error)
 	SavePath(ctx context.Context, userID int64, steps []roadmap.Step) error
 	CompleteStep(ctx context.Context, userID int64, skillID int) error
+	SetPicks(ctx context.Context, userID int64, picks []profile.GoalSkill) error
+}
+
+// SkillPicker picks the skills a project needs. *agent.Agent implements it;
+// it never fails, falling back to keyword search.
+type SkillPicker interface {
+	Pick(ctx context.Context, project string) agent.Result
 }
 
 // Server holds the handlers' dependencies. It is read-only after New.
@@ -43,6 +51,7 @@ type Server struct {
 	profiles Profiles
 	graph    *skills.Graph
 	roles    []roles.Role
+	picker   SkillPicker
 	logger   *slog.Logger
 	pages    map[string]*template.Template
 	byName   []skills.Skill // every skill sorted by name, for the forms
@@ -50,8 +59,8 @@ type Server struct {
 
 // New returns a Server, with its page templates parsed. Nothing is shared
 // between Servers.
-func New(profiles Profiles, graph *skills.Graph, rs []roles.Role, logger *slog.Logger) (*Server, error) {
-	s := &Server{profiles: profiles, graph: graph, roles: rs, logger: logger, pages: map[string]*template.Template{}}
+func New(profiles Profiles, graph *skills.Graph, rs []roles.Role, picker SkillPicker, logger *slog.Logger) (*Server, error) {
+	s := &Server{profiles: profiles, graph: graph, roles: rs, picker: picker, logger: logger, pages: map[string]*template.Template{}}
 	funcs := template.FuncMap{"levelName": skills.LevelName, "add1": func(i int) int { return i + 1 }}
 	for _, name := range []string{"home", "profile", "gap", "path", "error"} {
 		t, err := template.New("layout.html").Funcs(funcs).ParseFS(templateFiles, "templates/layout.html", "templates/"+name+".html")
@@ -73,6 +82,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/users/{id}/skills/{skillID}", s.putSkill)
 	mux.HandleFunc("DELETE /api/users/{id}/skills/{skillID}", s.deleteSkill)
 	mux.HandleFunc("PUT /api/users/{id}/goal", s.putGoal)
+	mux.HandleFunc("POST /api/users/{id}/goal/skills", s.pickSkills)
 	mux.HandleFunc("GET /api/users/{id}/gap", s.getGap)
 	mux.HandleFunc("PUT /api/users/{id}/gap/manual/{skillID}", s.putManual)
 	mux.HandleFunc("DELETE /api/users/{id}/gap/manual/{skillID}", s.deleteManual)
@@ -87,6 +97,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /users/{id}/skills", s.setSkillForm)
 	mux.HandleFunc("POST /users/{id}/skills/{skillID}/delete", s.deleteSkillForm)
 	mux.HandleFunc("POST /users/{id}/goal", s.setGoalForm)
+	mux.HandleFunc("POST /users/{id}/goal/skills", s.pickSkillsForm)
 	mux.HandleFunc("GET /users/{id}/gap", s.gapPage)
 	mux.HandleFunc("POST /users/{id}/gap/manual", s.setManualForm)
 	mux.HandleFunc("POST /users/{id}/gap/manual/{skillID}/undo", s.undoManualForm)

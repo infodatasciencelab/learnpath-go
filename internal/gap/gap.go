@@ -47,8 +47,9 @@ type Result struct {
 }
 
 // Targets returns the skills a goal requires, by skill id, with their level:
-// a role's requirements, or one stack skill at StackLevel.
-func Targets(goal *profile.Goal, rs []roles.Role) (map[int]int, error) {
+// a role's requirements, one stack skill at StackLevel, or the skills picked
+// for a project (by the agent or its fallback).
+func Targets(goal *profile.Goal, rs []roles.Role, picks []profile.GoalSkill) (map[int]int, error) {
 	if goal == nil {
 		return nil, ErrNoGoal
 	}
@@ -66,7 +67,14 @@ func Targets(goal *profile.Goal, rs []roles.Role) (map[int]int, error) {
 	case profile.GoalStack:
 		return map[int]int{goal.SkillID: StackLevel}, nil
 	case profile.GoalProject:
-		return nil, ErrProjectNotPicked
+		if len(picks) == 0 {
+			return nil, ErrProjectNotPicked
+		}
+		out := make(map[int]int, len(picks))
+		for _, p := range picks {
+			out[p.SkillID] = p.Level
+		}
+		return out, nil
 	default:
 		return nil, fmt.Errorf("goal kind %q is not known", goal.Kind)
 	}

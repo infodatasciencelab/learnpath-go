@@ -37,6 +37,19 @@
   {{else}}Project: <strong>{{.Project}}</strong>{{end}}
   · <a href="/users/{{$p.ID}}/gap">see the gap</a>
 </p>
+{{if eq .Kind "project"}}
+{{if .Picks}}
+<p>Skills picked for this project
+  (by {{with index .Picks 0}}{{if eq .Source "llm"}}the agent{{else}}the keyword fallback{{end}}{{end}}):</p>
+<table>
+  <tr><th>Skill</th><th>Level needed</th><th>Why</th></tr>
+  {{range .Picks}}<tr><td>{{.Name}}</td><td>{{.Level}} · {{.LevelName}}</td><td>{{.Reason}}</td></tr>{{end}}
+</table>
+{{else}}
+<p class="notice">No skills picked yet for this project.</p>
+{{end}}
+<form method="post" action="/users/{{$p.ID}}/goal/skills"><button>Pick skills with the agent</button></form>
+{{end}}
 {{else}}
 <p class="muted">No goal yet.</p>
 {{end}}

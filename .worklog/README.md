@@ -199,6 +199,28 @@ Copy the block below once per decision.
 - **Choice:** server-rendered pages under `/users/{id}` (profile), `/users/{id}/gap` and `/users/{id}/path`, plus a home page at `/` that lists users and creates one. Each change is a form POST that redirects (303) back to its page. The one exception is "Update the path", which renders the path page directly so it can show the summary of changes. Pages render the same view structs the JSON API returns. Templates are embedded and parsed once in `web.New`, which now returns an error. A page is rendered into a buffer first, so a template error becomes a clean 500. Skills are picked from a select box sorted by name.
 - **Why:** no JavaScript means no toolchain, in line with `CLAUDE.md`. Redirecting after POST means a refresh never repeats a change. Sharing the views keeps pages and API from drifting apart. Trade-off: no inline validation; an invalid form shows an error page, and the browser's back button returns to the form.
 - **Agent's role:** taken unattended by the agent, following the recommended option; to be confirmed.
+- **Commits:** `26d3dd3`
+- **Looking back:**
+
+### D14. Project-goal agent, built and tested offline (details taken unattended, to be confirmed)
+
+- **When:** day 4, night run
+- **Area:** AI feature
+- **Context:** my instructions fixed the design: our own tool loop (not the SDK runner) so tests can replay scripted responses; read-only tools; the model submits skills with a level and a reason; the server validates and sends errors back once; any failure falls back to keyword search; every answer carries its source; never call the live API tonight. The rest was open.
+- **Options considered:** for where the picks live: recompute them on every gap request, or store them with the goal; for the default `LLM_MODE`: live when a key is present, or off; for the fallback: plain name matching, or name matching plus aliases.
+- **Choice:**
+  - **Layering.** `internal/llm` holds a provider-neutral `Advisor` interface and a `Guard`. The Guard sets a per-call deadline, checks the stop reason first (refusal, max_tokens, anything unknown) and then every block: types, ids, valid JSON input, size limits. Then come the live adapter over the official SDK (v1.84.0, `claude-haiku-5-5`, one SDK retry, default `tool_choice`, no prefill), `Failing` for `LLM_MODE=fail`, and a scripted fake in `llmtest`.
+  - **The agent.** `internal/agent` runs at most 8 turns with `search_skills`, `skill_details` and `submit_skills`. A submission needs 1-12 existing, distinct skills, each with a level from 1 to 5 and a reason of 1-200 characters; unknown fields are rejected. An invalid submission is sent back once with every problem listed; a second invalid one falls back. The fallback matches whole words of skill names plus a short list of spelling variants and abbreviations (`go`, `postgres`, `k8s`…), never concepts, at level 3.
+  - **Storage and routes.** Picks are stored per user in `goal_picks`, with their source, and cleared when the goal changes. A project goal's gap uses them. `POST /api/users/{id}/goal/skills` (and a button on the profile page) runs the agent, with a 90-second cap on the whole run.
+  - **Configuration.** `LLM_MODE` defaults to `off`. `live` without a key logs a warning and uses the fallback. An unknown value stops the server.
+  - **Eval.** It scores recall and precision per case and averaged over explicit, implied and all cases. The fallback eval runs in CI. The live eval is a test that skips unless `LLM_MODE=live` and `EVAL_LIVE=1`.
+- **Why:**
+  - Storing the picks makes the gap, the path and the pages deterministic between model calls; a GET never calls the model.
+  - Defaulting to off means nobody spends API credit by accident, and CI and the judges get the fallback unless they opt in.
+  - Spelling-only aliases keep the fallback honest. It scores 0.97 recall and 0.97 precision on the explicit cases, and 0.00 on the implied ones, which is the gap the agent is meant to close.
+  - The adapter is tested against a local HTTP server that plays the API, so the request shape and response mapping are checked without a key.
+  - Trade-off: the agent is not done until it has run live. The prompt and the limits are untested against the real model.
+- **Agent's role:** taken unattended by the agent, within the design I set; to be confirmed when I test it live.
 - **Commits:** added in the next commit
 - **Looking back:**
 

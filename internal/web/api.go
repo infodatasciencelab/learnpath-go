@@ -33,6 +33,8 @@ type goalJSON struct {
 	Project   string `json:"project,omitempty"`
 	SkillID   int    `json:"skill_id,omitempty"`
 	SkillName string `json:"skill_name,omitempty"`
+	// Picks are the skills picked for a project goal, once picked.
+	Picks []pickJSON `json:"picks,omitempty"`
 }
 
 type profileJSON struct {
@@ -246,6 +248,7 @@ func toProfileJSON(p profile.Profile, g *skills.Graph, rs []roles.Role) profileJ
 		if sk, ok := g.Skill(p.Goal.SkillID); ok {
 			gj.SkillName = sk.Name
 		}
+		gj.Picks = toPicksJSON(g, p.Picks)
 		out.Goal = &gj
 	}
 	return out

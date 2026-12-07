@@ -52,14 +52,24 @@ type Override struct {
 	Level   int
 }
 
-// Profile is a user with their skills and manual gap changes (both sorted by
-// skill id) and their optional goal.
+// GoalSkill is a skill picked for a project goal, at Level, with the reason
+// and the source of the pick ("llm" or "fallback").
+type GoalSkill struct {
+	SkillID int
+	Level   int
+	Reason  string
+	Source  string
+}
+
+// Profile is a user with their skills, manual gap changes and project picks
+// (all sorted by skill id) and their optional goal.
 type Profile struct {
 	ID        int64
 	Name      string
 	Skills    []SkillLevel
 	Overrides []Override
 	Goal      *Goal
+	Picks     []GoalSkill // only for a project goal; cleared when the goal changes
 }
 
 // Level returns the user's level in a skill, or 0 if the skill is not in the

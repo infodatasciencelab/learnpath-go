@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	learnpath "github.com/infodatasciencelab/learnpath-go"
+	"github.com/infodatasciencelab/learnpath-go/internal/agent"
 	"github.com/infodatasciencelab/learnpath-go/internal/store"
 	"github.com/infodatasciencelab/learnpath-go/internal/web"
 )
@@ -50,8 +51,15 @@ type request struct {
 }
 
 // newServer returns a test server backed by the real data and its own
-// in-memory store, with one user (id 1, "Ada") already created.
+// in-memory store, with one user (id 1, "Ada") already created. The agent
+// runs with the model off: every pick is the keyword fallback.
 func newServer(t *testing.T, d learnpath.Data) *httptest.Server {
+	t.Helper()
+	return newServerWith(t, d, agent.New(nil, d.Graph))
+}
+
+// newServerWith is newServer with a chosen skill picker.
+func newServerWith(t *testing.T, d learnpath.Data, picker web.SkillPicker) *httptest.Server {
 	t.Helper()
 	st, err := store.Open(context.Background(), ":memory:")
 	if err != nil {
@@ -62,7 +70,7 @@ func newServer(t *testing.T, d learnpath.Data) *httptest.Server {
 		t.Fatalf("CreateUser: %v", err)
 	}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	ws, err := web.New(st, d.Graph, d.Roles, logger)
+	ws, err := web.New(st, d.Graph, d.Roles, picker, logger)
 	if err != nil {
 		t.Fatalf("web.New: %v", err)
 	}

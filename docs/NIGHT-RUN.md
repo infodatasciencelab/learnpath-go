@@ -20,8 +20,8 @@ green). `main` is not touched; the user fast-forwards it after review.
 |---|---|---|
 | 1 | M4: path and progress | done (see log) |
 | 2 | Pages for profile, gap and path | done (see log) |
-| 3 | Agent, offline: Advisor, Guard, fallback, scripted tool loop, LLM_MODE, fallback eval | in progress |
-| 4 | Session-log scrubber tool | to do |
+| 3 | Agent, offline: Advisor, Guard, fallback, scripted tool loop, LLM_MODE, fallback eval | done offline; needs a live test by the user |
+| 4 | Session-log scrubber tool | in progress |
 | 5 | README draft | to do |
 
 ## Decisions taken unattended (to be confirmed)
@@ -37,6 +37,13 @@ green). `main` is not touched; the user fast-forwards it after review.
   - Each form POST redirects back to its page with a 303. "Update the path" renders the page directly, so the summary of changes shows.
   - Pages render the same views as the JSON API.
   - `web.New` now returns an error (parsing the templates can fail). Its only callers are `main` and the tests.
+- **D14, the agent, offline.**
+  - Picks are stored per user, with their source, and cleared on a goal change.
+  - `POST /api/users/{id}/goal/skills` runs the agent; the profile page has a button for it.
+  - `LLM_MODE` defaults to `off`; `live` without a key falls back with a warning; an unknown mode stops the server.
+  - The fallback uses spelling-only aliases, at level 3.
+  - Limits: 8 turns; 1-12 skills; reasons of at most 200 characters; Guard size limits; a 90-second cap on a whole run.
+  - The live eval test is skipped unless `LLM_MODE=live` and `EVAL_LIVE=1` are set.
 
 ## Parked
 
@@ -59,3 +66,15 @@ green). `main` is not touched; the user fast-forwards it after review.
   - 12 page routes;
   - `TestPages`, 28 standalone cases: each POST is checked for its redirect target, then the page it leads to. HTML escaping is checked too.
   - Checks: gofmt, vet and tests clean; 233 subtests pass when run alone; curl smoke test of the form flow OK.
+  - Commit `26d3dd3`, CI run 47919224740 green on both jobs.
+- **Agent done (offline):**
+  - `internal/llm`:
+    - the `Advisor` interface and `Guard`, tested with 15 cases, plus the timeout and `Failing`;
+    - the SDK adapter (SDK v1.84.0; the `go` directive stays at 1.26), tested against a local `httptest` server that stands in for the API.
+  - `internal/llm/llmtest`: a scripted `Advisor`.
+  - `internal/agent`: the tool loop, tested with 14 scripted conversations covering the happy path, a resubmission, a double invalid submission, an unknown tool, bad input, an end turn, a call error, a refusal, max_tokens, too many turns, `fail` and `off`; plus the keyword fallback (8 cases).
+  - `internal/eval/score.go`: recall and precision.
+  - Fallback eval: explicit 0.97 recall / 0.97 precision; implied 0.00 / 0.00.
+  - The store has a `goal_picks` table; `gap.Targets` takes the picks; there is a new API route and a page button.
+  - Checks: 284 subtests pass when run alone; curl smoke test with `LLM_MODE=off` and `fail` shows the source and the note; `LLM_MODE=bogus` stops the server.
+  - **The live API was never called.**

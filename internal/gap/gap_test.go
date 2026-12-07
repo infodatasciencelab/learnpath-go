@@ -32,26 +32,31 @@ func testGraph(t *testing.T) *skills.Graph {
 
 func TestTargets(t *testing.T) {
 	rs := []roles.Role{{ID: "web", Name: "Web", Skills: []roles.Requirement{{SkillID: 113, MinLevel: 3}, {SkillID: 14, MinLevel: 2}}}}
+	picks := []profile.GoalSkill{{SkillID: 13, Level: 3, Source: "llm"}, {SkillID: 14, Level: 2, Source: "llm"}}
+	project := &profile.Goal{Kind: profile.GoalProject, Project: "a shop"}
 	tests := []struct {
 		name    string
 		goal    *profile.Goal
+		picks   []profile.GoalSkill
 		want    map[int]int
 		wantErr error
 	}{
-		{"role", &profile.Goal{Kind: profile.GoalRole, RoleID: "web"}, map[int]int{113: 3, 14: 2}, nil},
-		{"stack", &profile.Goal{Kind: profile.GoalStack, SkillID: 13}, map[int]int{13: gap.StackLevel}, nil},
-		{"project", &profile.Goal{Kind: profile.GoalProject, Project: "a shop"}, nil, gap.ErrProjectNotPicked},
-		{"no goal", nil, nil, gap.ErrNoGoal},
+		{"role", &profile.Goal{Kind: profile.GoalRole, RoleID: "web"}, nil, map[int]int{113: 3, 14: 2}, nil},
+		{"stack", &profile.Goal{Kind: profile.GoalStack, SkillID: 13}, nil, map[int]int{13: gap.StackLevel}, nil},
+		{"project with picks", project, picks, map[int]int{13: 3, 14: 2}, nil},
+		{"project not picked yet", project, nil, nil, gap.ErrProjectNotPicked},
+		{"picks are ignored for a role", &profile.Goal{Kind: profile.GoalRole, RoleID: "web"}, picks, map[int]int{113: 3, 14: 2}, nil},
+		{"no goal", nil, nil, nil, gap.ErrNoGoal},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := gap.Targets(tt.goal, rs)
+			got, err := gap.Targets(tt.goal, rs, tt.picks)
 			if !errors.Is(err, tt.wantErr) || !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("Targets = %v, %v; want %v, %v", got, err, tt.want, tt.wantErr)
 			}
 		})
 	}
-	if _, err := gap.Targets(&profile.Goal{Kind: profile.GoalRole, RoleID: "gone"}, rs); err == nil {
+	if _, err := gap.Targets(&profile.Goal{Kind: profile.GoalRole, RoleID: "gone"}, rs, nil); err == nil {
 		t.Error("Targets with an unknown role: want an error")
 	}
 }

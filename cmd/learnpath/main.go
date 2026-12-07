@@ -14,6 +14,8 @@ import (
 	"time"
 
 	learnpath "github.com/infodatasciencelab/learnpath-go"
+	"github.com/infodatasciencelab/learnpath-go/internal/agent"
+	"github.com/infodatasciencelab/learnpath-go/internal/llm"
 	"github.com/infodatasciencelab/learnpath-go/internal/store"
 	"github.com/infodatasciencelab/learnpath-go/internal/web"
 )
@@ -33,6 +35,32 @@ func main() {
 	}
 }
 
+// llmTimeout is the deadline of one model call (the SDK retries once more).
+const llmTimeout = 20 * time.Second
+
+// advisorFromEnv selects the model from LLM_MODE: "live" (the Anthropic API,
+// needs ANTHROPIC_API_KEY), "fail" (every call fails, to show the fallback)
+// or "off" (no model; the default). A nil Advisor means off. The key is only
+// checked for presence, never logged.
+func advisorFromEnv(logger *slog.Logger) (llm.Advisor, string, error) {
+	mode := os.Getenv("LLM_MODE")
+	switch mode {
+	case "", "off":
+		return nil, "off", nil
+	case "fail":
+		return llm.NewGuard(llm.Failing{}, llmTimeout), mode, nil
+	case "live":
+		key := os.Getenv("ANTHROPIC_API_KEY")
+		if key == "" {
+			logger.Warn("LLM_MODE=live but ANTHROPIC_API_KEY is not set; the agent uses the keyword fallback")
+			return nil, "off (no API key)", nil
+		}
+		return llm.NewGuard(llm.NewAnthropic(key), llmTimeout), mode, nil
+	default:
+		return nil, "", fmt.Errorf("LLM_MODE=%q: want live, off or fail", mode)
+	}
+}
+
 func run(ctx context.Context, logger *slog.Logger, addr, dbPath string) error {
 	d, err := learnpath.Load()
 	if err != nil {
@@ -44,7 +72,11 @@ func run(ctx context.Context, logger *slog.Logger, addr, dbPath string) error {
 	}
 	defer st.Close()
 
-	ws, err := web.New(st, d.Graph, d.Roles, logger)
+	adv, mode, err := advisorFromEnv(logger)
+	if err != nil {
+		return err
+	}
+	ws, err := web.New(st, d.Graph, d.Roles, agent.New(adv, d.Graph), logger)
 	if err != nil {
 		return err
 	}
@@ -56,7 +88,7 @@ func run(ctx context.Context, logger *slog.Logger, addr, dbPath string) error {
 	errc := make(chan error, 1)
 	go func() { errc <- srv.ListenAndServe() }()
 	logger.Info("listening", "addr", addr, "db", dbPath,
-		"skills", d.Graph.Len(), "roles", len(d.Roles))
+		"skills", d.Graph.Len(), "roles", len(d.Roles), "llm_mode", mode)
 
 	select {
 	case err := <-errc:

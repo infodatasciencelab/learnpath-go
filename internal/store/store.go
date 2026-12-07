@@ -58,6 +58,15 @@ func schema() []string {
 		PRIMARY KEY (user_id, skill_id),
 		CHECK ((action = 'add' AND level BETWEEN 1 AND 5) OR (action = 'remove' AND level = 0))
 	)`,
+		// Skills picked for a project goal (by the agent or its fallback).
+		`CREATE TABLE IF NOT EXISTS goal_picks (
+		user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		skill_id INTEGER NOT NULL,
+		level    INTEGER NOT NULL CHECK (level BETWEEN 1 AND 5),
+		reason   TEXT NOT NULL,
+		source   TEXT NOT NULL CHECK (source IN ('llm', 'fallback')),
+		PRIMARY KEY (user_id, skill_id)
+	)`,
 		// The learning path: one step per skill, merged on every rebuild.
 		`CREATE TABLE IF NOT EXISTS path_steps (
 		user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -152,6 +161,9 @@ func (s *Store) Profile(ctx context.Context, userID int64) (profile.Profile, err
 	if p.Overrides, err = s.readOverrides(ctx, userID); err != nil {
 		return profile.Profile{}, err
 	}
+	if p.Picks, err = s.readPicks(ctx, userID); err != nil {
+		return profile.Profile{}, err
+	}
 
 	var g profile.Goal
 	err = s.db.QueryRowContext(ctx,
@@ -212,6 +224,44 @@ func (s *Store) readOverrides(ctx context.Context, userID int64) ([]profile.Over
 	return out, nil
 }
 
+func (s *Store) readPicks(ctx context.Context, userID int64) ([]profile.GoalSkill, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT skill_id, level, reason, source FROM goal_picks WHERE user_id = ? ORDER BY skill_id`, userID)
+	if err != nil {
+		return nil, fmt.Errorf("read picks of user %d: %w", userID, err)
+	}
+	defer rows.Close()
+	out := []profile.GoalSkill{}
+	for rows.Next() {
+		var gs profile.GoalSkill
+		if err := rows.Scan(&gs.SkillID, &gs.Level, &gs.Reason, &gs.Source); err != nil {
+			return nil, fmt.Errorf("read picks of user %d: %w", userID, err)
+		}
+		out = append(out, gs)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read picks of user %d: %w", userID, err)
+	}
+	return out, nil
+}
+
+// SetPicks replaces the skills picked for the user's project goal.
+func (s *Store) SetPicks(ctx context.Context, userID int64, picks []profile.GoalSkill) error {
+	return s.inUserTx(ctx, userID, "set picks", func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM goal_picks WHERE user_id = ?`, userID); err != nil {
+			return err
+		}
+		for _, p := range picks {
+			if _, err := tx.ExecContext(ctx,
+				`INSERT INTO goal_picks (user_id, skill_id, level, reason, source) VALUES (?, ?, ?, ?, ?)`,
+				userID, p.SkillID, p.Level, p.Reason, p.Source); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
 // SetOverride records a manual gap change for a skill, replacing any earlier
 // change for the same skill.
 func (s *Store) SetOverride(ctx context.Context, userID int64, o profile.Override) error {
@@ -268,6 +318,11 @@ func (s *Store) SetGoal(ctx context.Context, userID int64, g profile.Goal) error
 				kind = excluded.kind, role_id = excluded.role_id,
 				project = excluded.project, skill_id = excluded.skill_id`,
 			userID, string(g.Kind), g.RoleID, g.Project, g.SkillID)
+		if err != nil {
+			return err
+		}
+		// Picks belong to the project text they were made for.
+		_, err = tx.ExecContext(ctx, `DELETE FROM goal_picks WHERE user_id = ?`, userID)
 		return err
 	})
 }

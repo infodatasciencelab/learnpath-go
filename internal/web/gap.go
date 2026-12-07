@@ -148,7 +148,7 @@ func (s *Server) gapView(ctx context.Context, id int64) (gapJSON, error) {
 // notice says why.
 func (s *Server) computeGap(p profile.Profile) (gap.Result, string, error) {
 	var notice string
-	required, err := gap.Targets(p.Goal, s.roles)
+	required, err := gap.Targets(p.Goal, s.roles, p.Picks)
 	switch {
 	case errors.Is(err, gap.ErrNoGoal), errors.Is(err, gap.ErrProjectNotPicked):
 		notice = err.Error()
