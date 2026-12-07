@@ -240,7 +240,7 @@ Copy the block below once per decision.
   Outputs are renamed `session-01.jsonl`…, because session file names are UUIDs. `-check` re-scans and exits 1 if anything is still found.
 - **Why:** learning names from the paths means no real name has to be typed into the repo or a command line, and nothing is missed because someone forgot a spelling. The tests use only made-up names, emails and keys, and check that a scrubbed JSONL line is still valid JSON. Trade-off: the tool over-scrubs (any occurrence of a learned name, in any case), which is the safe side for a log.
 - **Agent's role:** taken unattended by the agent, within the scope I set; to be confirmed. The tool was not run on the real logs tonight, because they live outside the repo.
-- **Commits:** added in the next commit
+- **Commits:** `8366b45`
 - **Looking back:**
 
 ---

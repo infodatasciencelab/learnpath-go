@@ -1,5 +1,59 @@
 # Night run — day 4 to day 5
 
+## Summary (read this first)
+
+**All five items are done; nothing is parked.** Five commits are on
+`night-run`, one per item, each with local checks green: gofmt, vet, tests,
+and every subtest run on its own (300 at the end). `main` is untouched at
+`6985b31`. The live Anthropic API was never called.
+
+| Item | Commit | CI |
+|---|---|---|
+| M4: path and progress (D11, D12) | `b162df8` | green, run 47917651425 |
+| Pages for profile, gap and path (D13) | `26d3dd3` | green, run 47919224740 |
+| Agent, offline (D14) | `d0f1d43` | green, run 47922113521 |
+| Session-log scrubber (D15) | `8366b45` | green, run 47923560661 |
+| README draft | the last commit on the branch | see the log below |
+
+**To confirm in the morning** (all logged in `.worklog/README.md` as "taken
+unattended, to be confirmed"):
+
+- **D12, the path:**
+  - an explicit `POST .../path` rebuild; GET never rebuilds;
+  - a done step always stays done, and if a new goal needs that skill higher it is only reported (`done_still_missing`), not reopened;
+  - completing a step raises the profile level.
+- **D13, the pages:** routes under `/users/{id}`; POST-redirect-GET; "Update the path" renders the page directly to show the summary.
+- **D14, the agent:**
+  - picks are stored per user and cleared on any goal change;
+  - `LLM_MODE` defaults to `off`;
+  - the fallback uses spelling-only aliases, at level 3;
+  - limits: 8 turns, 1-12 skills, reasons up to 200 characters, a 90-second cap per run.
+- **D15, the scrubber:** it learns user names from home paths and over-scrubs on purpose.
+
+**Signatures changed, internal only** (callers updated; no committed route was changed or removed):
+
+- `web.New` now returns an error and takes a `SkillPicker`;
+- `gap.Targets` takes the project picks;
+- `store.SetGoal` also clears the picks.
+
+**Still to do (not in tonight's scope, or needs you):**
+
+1. **Test the agent live.** First a single smoke run: set a project goal, run `LLM_MODE=live go run ./cmd/learnpath`, then click "Pick skills with the agent". Then, with your approval, the live eval (about 40-50 calls): `LLM_MODE=live EVAL_LIVE=1 go test ./internal/agent -run TestLiveEval -v`. The prompt and the limits are untested against the real model.
+2. Review, then fast-forward `main` to `night-run`.
+3. Not built: the coach (M7) and the extensions (M8). `docs/SPEC.md` still lists the milestones in the old order; the night ran the pages before the agent, as instructed.
+4. Before submission:
+   - "Looking back" (yours);
+   - delete the "Example" block in the work log;
+   - export the session logs last, with `go run ./tools/scrublogs -out agent-logs …`, then `-check`.
+
+**Mistakes made and fixed during the night,** so you can judge the review risk:
+
+- Several test expectations were wrong, all caught by the tests themselves: I guessed skill ids instead of checking them, and got the order of tied path steps wrong. The code was right each time.
+- The first version of `agent.fallback` ran the keyword search on the failure note instead of the project text. I caught it while reading the code, before any test ran.
+- The first alias list contained a few concept mappings ("data pipelines", "prompting", "firestore") and the common word "rest". I removed them before the eval was run.
+
+---
+
 Unattended run on branch `night-run`, started from `main` at `6985b31` (M3, CI
 green). `main` is not touched; the user fast-forwards it after review.
 
@@ -22,7 +76,7 @@ green). `main` is not touched; the user fast-forwards it after review.
 | 2 | Pages for profile, gap and path | done (see log) |
 | 3 | Agent, offline: Advisor, Guard, fallback, scripted tool loop, LLM_MODE, fallback eval | done offline; needs a live test by the user |
 | 4 | Session-log scrubber tool | done; not run on the real logs (they are outside the repo) |
-| 5 | README draft | in progress |
+| 5 | README draft | done (marked as a draft at the top) |
 
 ## Decisions taken unattended (to be confirmed)
 
@@ -89,3 +143,5 @@ green). `main` is not touched; the user fast-forwards it after review.
   - all test data is made up;
   - CLAUDE.md now points to the tool in "Never in the repo".
   - Checks: 300 subtests pass when run alone.
+  - Commit `8366b45`, CI run 47923560661 green.
+- **README draft done:** `README.md`, covering the five capabilities, the stack, how to run it, `LLM_MODE`, what works without a key, the pages, the API table, a curl session (run against the real binary: all 2xx), the eval (fallback numbers; the live eval is not run yet), tests and CI, the layout and known limits. It is marked as a draft at the top.
