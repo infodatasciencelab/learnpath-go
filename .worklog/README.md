@@ -78,7 +78,7 @@ Copy the block below once per decision.
 - **Choice:** one workflow on every push and pull request, with two jobs: the `go.mod` version (now 1.22) and stable. Both run `go vet` and `go test -race`; stable also runs gofmt and staticcheck v0.8.2. `GOTOOLCHAIN=local`, no API key, `LLM_MODE=off`.
 - **Why:** the minimum job is the only proof of the claim in D2. I develop on Go 1.27, so I would not notice a feature the minimum version lacks; a judge would. `GOTOOLCHAIN=local` makes that job run on the `go.mod` version and fail, instead of quietly downloading a newer toolchain. The stable job matches what we develop with. staticcheck is pinned to v0.8.2, the version the prototype used with Go 1.27, so CI does not change under us. Adding CI before the first push means every later commit is checked while the code is still small. Trade-offs: about ten more lines and a minute of CI for the second job; if it fails for reasons outside our code, we drop it and log why. The module cache is off until there are dependencies.
 - **Agent's role:** I asked for CI as its own commit, before the first push with Go code, running gofmt, vet, staticcheck and `go test -race` without an API key. The agent proposed the two-version matrix and the safeguards. I kept both jobs and asked for two changes: pin staticcheck to v0.8.2 instead of `@latest`, and set `GOTOOLCHAIN=local`.
-- **Commits:** added in the next commit
+- **Commits:** `4e4f90a`
 - **Looking back:**
 
 ---

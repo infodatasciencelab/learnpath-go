@@ -9,7 +9,8 @@ idiom differs from the Python habit, say so in one sentence.
 Five core capabilities, all must work on screen: skill profile, gap analysis,
 learning path, progress check, agent feature. Two planned extensions: dry-run
 preview of a goal change (added/removed/kept, nothing saved) and Markdown export
-of a path. Anything else needs the user's approval first.
+of a path. Anything else needs the user's approval first. Capabilities,
+milestones, open decisions and the time plan are in `docs/SPEC.md`.
 
 ## How we decide
 
@@ -17,6 +18,15 @@ When a choice is open (design, dependency, data format, API shape, anything that
 belongs in the work log), propose 2-3 options with trade-offs and one
 recommendation, then wait for the user's answer. Never decide alone. Record the
 outcome as a `Dn` entry in the work log.
+
+## Pace
+
+From M1 on, the user works in accept-edits mode. Build a whole milestone
+without stopping after each file, then stop and show: the check results
+(`gofmt -l .`, `go vet ./...`, `go test ./...`), the curl calls tried and what
+they returned, the staged file list and the proposed commit message. The user
+still approves every commit, every push and every open decision: an open
+decision stops the work even in the middle of a milestone.
 
 ## Folder boundaries
 
@@ -117,8 +127,9 @@ is left as written.
 ## Git workflow
 
 - Identity is repo-local (noreply address). Never change global git config.
-- One commit per small step. Before committing, show the staged file list and
-  the proposed message, and wait for the user's approval.
+- Small, focused commits: normally one per milestone (see Pace); propose a
+  split when a milestone is large. Before committing, show the staged file
+  list and the proposed message, and wait for the user's approval.
 - Push only at the end of a milestone, when the user says so.
 - Stage files by name; never `git add -A` or `git add .`.
 - Never amend, rebase, squash or force-push.
