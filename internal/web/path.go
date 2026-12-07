@@ -1,12 +1,11 @@
 package web
 
 import (
-	"errors"
+	"context"
 	"net/http"
 
 	"github.com/infodatasciencelab/learnpath-go/internal/roadmap"
 	"github.com/infodatasciencelab/learnpath-go/internal/skills"
-	"github.com/infodatasciencelab/learnpath-go/internal/store"
 )
 
 type stepJSON struct {
@@ -50,7 +49,11 @@ func (s *Server) getPath(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	s.writePath(w, r, id, nil, "")
+	v, err := s.pathView(r.Context(), id)
+	if !s.storeOK(w, err) {
+		return
+	}
+	s.writeJSON(w, http.StatusOK, v)
 }
 
 // postPath rebuilds the path from the current gap with the merge rule and
@@ -60,34 +63,11 @@ func (s *Server) postPath(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	ch, notice, ok := s.rebuildPath(w, r, id)
-	if !ok {
+	v, err := s.rebuildPath(r.Context(), id)
+	if !s.storeOK(w, err) {
 		return
 	}
-	s.writePath(w, r, id, &ch, notice)
-}
-
-// rebuildPath merges the current gap into the saved path and saves it. It
-// writes the error response itself and reports whether it succeeded.
-func (s *Server) rebuildPath(w http.ResponseWriter, r *http.Request, id int64) (roadmap.Changes, string, bool) {
-	p, err := s.profiles.Profile(r.Context(), id)
-	if !s.storeOK(w, err) {
-		return roadmap.Changes{}, "", false
-	}
-	res, notice, err := s.computeGap(p)
-	if err != nil {
-		s.serverError(w, err)
-		return roadmap.Changes{}, "", false
-	}
-	old, err := s.profiles.Path(r.Context(), id)
-	if !s.storeOK(w, err) {
-		return roadmap.Changes{}, "", false
-	}
-	steps, ch := roadmap.Merge(old, res.Missing)
-	if !s.storeOK(w, s.profiles.SavePath(r.Context(), id, steps)) {
-		return roadmap.Changes{}, "", false
-	}
-	return ch, notice, true
+	s.writeJSON(w, http.StatusOK, v)
 }
 
 func (s *Server) completeStep(w http.ResponseWriter, r *http.Request) {
@@ -99,38 +79,53 @@ func (s *Server) completeStep(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	err := s.profiles.CompleteStep(r.Context(), id, skillID)
-	if errors.Is(err, store.ErrStepObsolete) {
-		s.writeError(w, http.StatusConflict, err)
+	if !s.storeOK(w, s.profiles.CompleteStep(r.Context(), id, skillID)) {
 		return
 	}
+	v, err := s.pathView(r.Context(), id)
 	if !s.storeOK(w, err) {
 		return
 	}
-	s.writePath(w, r, id, nil, "")
+	s.writeJSON(w, http.StatusOK, v)
 }
 
-func (s *Server) writePath(w http.ResponseWriter, r *http.Request, id int64, ch *roadmap.Changes, notice string) {
-	out, ok := s.pathView(w, r, id)
-	if !ok {
-		return
+// rebuildPath merges the current gap into the saved path, saves it and
+// returns the new path with a summary of the changes.
+func (s *Server) rebuildPath(ctx context.Context, id int64) (pathJSON, error) {
+	p, err := s.profiles.Profile(ctx, id)
+	if err != nil {
+		return pathJSON{}, err
 	}
-	out.Notice = notice
-	if ch != nil {
-		out.Changes = s.toChangesJSON(*ch)
+	res, notice, err := s.computeGap(p)
+	if err != nil {
+		return pathJSON{}, err
 	}
-	s.writeJSON(w, http.StatusOK, out)
+	old, err := s.profiles.Path(ctx, id)
+	if err != nil {
+		return pathJSON{}, err
+	}
+	steps, ch := roadmap.Merge(old, res.Missing)
+	if err := s.profiles.SavePath(ctx, id, steps); err != nil {
+		return pathJSON{}, err
+	}
+	v, err := s.pathView(ctx, id)
+	if err != nil {
+		return pathJSON{}, err
+	}
+	v.Notice = notice
+	v.Changes = s.toChangesJSON(ch)
+	return v, nil
 }
 
-// pathView loads the path in path order, with the next step and counts.
-func (s *Server) pathView(w http.ResponseWriter, r *http.Request, id int64) (pathJSON, bool) {
-	p, err := s.profiles.Profile(r.Context(), id)
-	if !s.storeOK(w, err) {
-		return pathJSON{}, false
+// pathView loads the saved path in path order, with the next step and counts.
+func (s *Server) pathView(ctx context.Context, id int64) (pathJSON, error) {
+	p, err := s.profiles.Profile(ctx, id)
+	if err != nil {
+		return pathJSON{}, err
 	}
-	steps, err := s.profiles.Path(r.Context(), id)
-	if !s.storeOK(w, err) {
-		return pathJSON{}, false
+	steps, err := s.profiles.Path(ctx, id)
+	if err != nil {
+		return pathJSON{}, err
 	}
 	ordered := roadmap.Order(s.graph, steps)
 	out := pathJSON{UserID: id, Goal: toProfileJSON(p, s.graph, s.roles).Goal, Steps: make([]stepJSON, 0, len(ordered))}
@@ -147,7 +142,7 @@ func (s *Server) pathView(w http.ResponseWriter, r *http.Request, id int64) (pat
 		nj := s.toStepJSON(next)
 		out.Next = &nj
 	}
-	return out, true
+	return out, nil
 }
 
 func (s *Server) toStepJSON(st roadmap.Step) stepJSON {

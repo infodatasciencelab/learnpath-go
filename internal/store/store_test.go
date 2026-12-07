@@ -278,6 +278,35 @@ func TestSchemaRejectsBadValues(t *testing.T) {
 	}
 }
 
+func TestListUsers(t *testing.T) {
+	ctx := context.Background()
+	tests := []struct {
+		name  string
+		names []string
+		want  []store.User
+	}{
+		{"no users", nil, []store.User{}},
+		{"sorted by id", []string{"Ada", "Bob"}, []store.User{{ID: 1, Name: "Ada"}, {ID: 2, Name: "Bob"}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s := openMemory(t)
+			for _, n := range tt.names {
+				if _, err := s.CreateUser(ctx, n); err != nil {
+					t.Fatalf("CreateUser: %v", err)
+				}
+			}
+			got, err := s.ListUsers(ctx)
+			if err != nil {
+				t.Fatalf("ListUsers: %v", err)
+			}
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("ListUsers = %+v, want %+v", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestMemoryStoresAreSeparate(t *testing.T) {
 	ctx := context.Background()
 	a, b := openMemory(t), openMemory(t)

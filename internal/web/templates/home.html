@@ -1,0 +1,19 @@
+{{define "content"}}
+<h1>Learning paths</h1>
+<p>Build a learning path from your skills to a goal: a role, a new stack or a project.</p>
+
+<h2>Users</h2>
+{{if .Users}}
+<ul>
+  {{range .Users}}<li><a href="/users/{{.ID}}">{{.Name}}</a></li>{{end}}
+</ul>
+{{else}}
+<p class="muted">No users yet.</p>
+{{end}}
+
+<h2>New user</h2>
+<form method="post" action="/users">
+  <label>Name <input name="name" required maxlength="100"></label>
+  <button>Create</button>
+</form>
+{{end}}

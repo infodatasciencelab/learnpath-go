@@ -187,6 +187,18 @@ Copy the block below once per decision.
 - **Choice:** `GET /api/users/{id}/path` shows the saved path and never rebuilds it. `POST /api/users/{id}/path` merges the current gap into it and returns a summary of the changes (`added`, `obsoleted`, `kept`, `kept_done`, `done_still_missing`). `POST /api/users/{id}/path/steps/{skillID}/done` marks a step done and raises the profile level to the step's target, in one transaction; it never lowers a higher level, repeating it changes nothing, and an obsolete step gives 409. A done step always stays done; if a new goal needs that skill at a higher level, the summary lists it under `done_still_missing`, and the gap still shows it. An obsolete step needed again is added back as todo. Path order uses Kahn's algorithm, picking the largest missing level first, then the lowest id, among the steps whose ancestors are already placed.
 - **Why:** an explicit rebuild keeps the existing routes unchanged and makes the merge summary visible, which is what the progress check has to show. Keeping a done step done follows the rule in `CLAUDE.md` to the letter; reopening it would change it. Trade-off: after a goal change the path is stale until it is rebuilt, and a skill needed at a higher level after being done is not yet a step in the path.
 - **Agent's role:** taken unattended by the agent, following the recommended option; to be confirmed.
+- **Commits:** `b162df8`
+- **Looking back:**
+
+### D13. Pages: forms with POST-redirect-GET over the same views as the API (taken unattended, to be confirmed)
+
+- **When:** day 4, night run
+- **Area:** UI, API design
+- **Context:** my instructions fixed plain server-rendered HTML, minimal styling, and the same use cases as the API. The routes, the form handling and how a page shows the merge summary were open.
+- **Options considered:** pages that call the JSON API from JavaScript; server-rendered forms that redirect after each POST; server-rendered forms that render the result directly.
+- **Choice:** server-rendered pages under `/users/{id}` (profile), `/users/{id}/gap` and `/users/{id}/path`, plus a home page at `/` that lists users and creates one. Each change is a form POST that redirects (303) back to its page. The one exception is "Update the path", which renders the path page directly so it can show the summary of changes. Pages render the same view structs the JSON API returns. Templates are embedded and parsed once in `web.New`, which now returns an error. A page is rendered into a buffer first, so a template error becomes a clean 500. Skills are picked from a select box sorted by name.
+- **Why:** no JavaScript means no toolchain, in line with `CLAUDE.md`. Redirecting after POST means a refresh never repeats a change. Sharing the views keeps pages and API from drifting apart. Trade-off: no inline validation; an invalid form shows an error page, and the browser's back button returns to the form.
+- **Agent's role:** taken unattended by the agent, following the recommended option; to be confirmed.
 - **Commits:** added in the next commit
 - **Looking back:**
 

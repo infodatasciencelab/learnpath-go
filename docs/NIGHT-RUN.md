@@ -19,8 +19,8 @@ green). `main` is not touched; the user fast-forwards it after review.
 | # | Item | Status |
 |---|---|---|
 | 1 | M4: path and progress | done (see log) |
-| 2 | Pages for profile, gap and path | in progress |
-| 3 | Agent, offline: Advisor, Guard, fallback, scripted tool loop, LLM_MODE, fallback eval | to do |
+| 2 | Pages for profile, gap and path | done (see log) |
+| 3 | Agent, offline: Advisor, Guard, fallback, scripted tool loop, LLM_MODE, fallback eval | in progress |
 | 4 | Session-log scrubber tool | to do |
 | 5 | README draft | to do |
 
@@ -32,6 +32,11 @@ green). `main` is not touched; the user fast-forwards it after review.
   - A done step always stays done. If a new goal needs that skill higher, it is listed under `done_still_missing`, not reopened.
   - An obsolete step needed again comes back as todo, counted as `added`.
   - Completing an obsolete step returns 409.
+- **D13, pages.**
+  - Server-rendered, with no JavaScript: `/` lists and creates users; `/users/{id}` is the profile and goal page, `/users/{id}/gap` the gap, `/users/{id}/path` the path.
+  - Each form POST redirects back to its page with a 303. "Update the path" renders the page directly, so the summary of changes shows.
+  - Pages render the same views as the JSON API.
+  - `web.New` now returns an error (parsing the templates can fail). Its only callers are `main` and the tests.
 
 ## Parked
 
@@ -46,3 +51,11 @@ green). `main` is not touched; the user fast-forwards it after review.
   - three routes;
   - table tests. One expectation was wrong in my test (the order of tied steps) and was fixed; the code was right.
   - Checks: gofmt, vet and tests clean; 203 subtests pass when run alone; curl smoke test OK.
+  - Commit `b162df8`, CI run 47917651425 green on both jobs.
+- **Pages done:**
+  - refactor: the view builders (`profileView`, `gapView`, `pathView`, `rebuildPath`) return errors instead of writing JSON, so the API and the pages share them; `statusOf` maps store errors to 404 and 409;
+  - `ListUsers` in the store;
+  - 6 embedded templates;
+  - 12 page routes;
+  - `TestPages`, 28 standalone cases: each POST is checked for its redirect target, then the page it leads to. HTML escaping is checked too.
+  - Checks: gofmt, vet and tests clean; 233 subtests pass when run alone; curl smoke test of the form flow OK.

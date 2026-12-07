@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -184,26 +185,48 @@ func (s *Server) decode(w http.ResponseWriter, r *http.Request, v any) bool {
 	return true
 }
 
-// storeOK turns a store error into a response: 404 for a missing user, 500
-// otherwise. It reports whether there was no error.
-func (s *Server) storeOK(w http.ResponseWriter, err error) bool {
+// statusOf maps a store error to an HTTP status: 404 for a missing user or
+// step, 409 for an obsolete step, 500 otherwise.
+func statusOf(err error) int {
 	switch {
-	case err == nil:
-		return true
 	case errors.Is(err, store.ErrNotFound):
-		s.writeError(w, http.StatusNotFound, err)
+		return http.StatusNotFound
+	case errors.Is(err, store.ErrStepObsolete):
+		return http.StatusConflict
 	default:
+		return http.StatusInternalServerError
+	}
+}
+
+// storeOK turns a store error into a JSON error response (see statusOf). It
+// reports whether there was no error.
+func (s *Server) storeOK(w http.ResponseWriter, err error) bool {
+	if err == nil {
+		return true
+	}
+	if status := statusOf(err); status != http.StatusInternalServerError {
+		s.writeError(w, status, err)
+	} else {
 		s.serverError(w, err)
 	}
 	return false
 }
 
 func (s *Server) writeProfile(w http.ResponseWriter, r *http.Request, id int64, status int) {
-	p, err := s.profiles.Profile(r.Context(), id)
+	v, err := s.profileView(r.Context(), id)
 	if !s.storeOK(w, err) {
 		return
 	}
-	s.writeJSON(w, status, toProfileJSON(p, s.graph, s.roles))
+	s.writeJSON(w, status, v)
+}
+
+// profileView loads a profile in its JSON shape, also used by the pages.
+func (s *Server) profileView(ctx context.Context, id int64) (profileJSON, error) {
+	p, err := s.profiles.Profile(ctx, id)
+	if err != nil {
+		return profileJSON{}, err
+	}
+	return toProfileJSON(p, s.graph, s.roles), nil
 }
 
 func toProfileJSON(p profile.Profile, g *skills.Graph, rs []roles.Role) profileJSON {

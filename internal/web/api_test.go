@@ -62,7 +62,11 @@ func newServer(t *testing.T, d learnpath.Data) *httptest.Server {
 		t.Fatalf("CreateUser: %v", err)
 	}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	srv := httptest.NewServer(web.New(st, d.Graph, d.Roles, logger).Handler())
+	ws, err := web.New(st, d.Graph, d.Roles, logger)
+	if err != nil {
+		t.Fatalf("web.New: %v", err)
+	}
+	srv := httptest.NewServer(ws.Handler())
 	t.Cleanup(srv.Close)
 	return srv
 }

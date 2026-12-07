@@ -107,6 +107,33 @@ func (s *Store) CreateUser(ctx context.Context, name string) (int64, error) {
 	return id, nil
 }
 
+// User is a user's id and name.
+type User struct {
+	ID   int64
+	Name string
+}
+
+// ListUsers returns every user, sorted by id.
+func (s *Store) ListUsers(ctx context.Context) ([]User, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id, name FROM users ORDER BY id`)
+	if err != nil {
+		return nil, fmt.Errorf("list users: %w", err)
+	}
+	defer rows.Close()
+	out := []User{}
+	for rows.Next() {
+		var u User
+		if err := rows.Scan(&u.ID, &u.Name); err != nil {
+			return nil, fmt.Errorf("list users: %w", err)
+		}
+		out = append(out, u)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("list users: %w", err)
+	}
+	return out, nil
+}
+
 // Profile returns a user with their skills and manual gap changes, both
 // sorted by skill id, and their goal.
 func (s *Store) Profile(ctx context.Context, userID int64) (profile.Profile, error) {

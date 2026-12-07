@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}} · learnpath-go</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 60rem; margin: 0 auto; padding: 1rem; line-height: 1.4; color: #222; }
+  nav { display: flex; gap: 1rem; padding-bottom: .5rem; border-bottom: 1px solid #ccc; margin-bottom: 1rem; }
+  table { border-collapse: collapse; width: 100%; margin: .5rem 0 1rem; }
+  th, td { text-align: left; padding: .3rem .5rem; border-bottom: 1px solid #eee; }
+  form.inline { display: inline; }
+  fieldset { border: 1px solid #ddd; margin: .5rem 0; }
+  .notice { background: #fff8e1; padding: .5rem; border-left: 4px solid #f0b400; }
+  .next { background: #e8f5e9; padding: .5rem; border-left: 4px solid #2e7d32; }
+  .error { background: #ffebee; padding: .5rem; border-left: 4px solid #c62828; }
+  .muted { color: #777; }
+  .status-done { color: #2e7d32; } .status-obsolete { color: #999; text-decoration: line-through; }
+</style>
+</head>
+<body>
+<nav>
+  <a href="/">Users</a>
+  {{if .UserID}}
+  <a href="/users/{{.UserID}}">Profile</a>
+  <a href="/users/{{.UserID}}/gap">Gap</a>
+  <a href="/users/{{.UserID}}/path">Path</a>
+  {{end}}
+</nav>
+{{template "content" .}}
+</body>
+</html>

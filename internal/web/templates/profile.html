@@ -1,0 +1,68 @@
+{{define "content"}}
+{{$p := .Profile}}
+<h1>{{$p.Name}}</h1>
+
+<h2>Skills</h2>
+{{if $p.Skills}}
+<table>
+  <tr><th>Skill</th><th>Level</th><th>Years</th><th></th></tr>
+  {{range $p.Skills}}
+  <tr>
+    <td>{{.Name}}</td>
+    <td>{{.Level}} · {{.LevelName}}</td>
+    <td>{{if .Years}}{{.Years}}{{else}}<span class="muted">–</span>{{end}}</td>
+    <td><form class="inline" method="post" action="/users/{{$p.ID}}/skills/{{.SkillID}}/delete"><button>Remove</button></form></td>
+  </tr>
+  {{end}}
+</table>
+{{else}}
+<p class="muted">No skills yet.</p>
+{{end}}
+
+<form method="post" action="/users/{{$p.ID}}/skills">
+  <fieldset>
+    <legend>Add or update a skill</legend>
+    <label>Skill <select name="skill_id">{{range .Skills}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></label>
+    <label>Level <select name="level">{{range .Levels}}<option value="{{.}}">{{.}} · {{levelName .}}</option>{{end}}</select></label>
+    <label>Years <input name="years" type="number" min="0" max="60" size="3"></label>
+    <button>Save</button>
+  </fieldset>
+</form>
+
+<h2>Goal</h2>
+{{with $p.Goal}}
+<p>
+  {{if eq .Kind "role"}}Role: <strong>{{.RoleName}}</strong>
+  {{else if eq .Kind "stack"}}New stack: <strong>{{.SkillName}}</strong>
+  {{else}}Project: <strong>{{.Project}}</strong>{{end}}
+  · <a href="/users/{{$p.ID}}/gap">see the gap</a>
+</p>
+{{else}}
+<p class="muted">No goal yet.</p>
+{{end}}
+
+<form method="post" action="/users/{{$p.ID}}/goal">
+  <fieldset>
+    <legend>Goal: a role</legend>
+    <input type="hidden" name="kind" value="role">
+    <select name="role_id">{{range .Roles}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select>
+    <button>Set goal</button>
+  </fieldset>
+</form>
+<form method="post" action="/users/{{$p.ID}}/goal">
+  <fieldset>
+    <legend>Goal: a new stack</legend>
+    <input type="hidden" name="kind" value="stack">
+    <select name="skill_id">{{range .Skills}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select>
+    <button>Set goal</button>
+  </fieldset>
+</form>
+<form method="post" action="/users/{{$p.ID}}/goal">
+  <fieldset>
+    <legend>Goal: a project</legend>
+    <input type="hidden" name="kind" value="project">
+    <textarea name="project" rows="3" cols="60" maxlength="2000" required></textarea>
+    <button>Set goal</button>
+  </fieldset>
+</form>
+{{end}}

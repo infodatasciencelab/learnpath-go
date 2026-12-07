@@ -1,0 +1,42 @@
+{{define "content"}}
+{{$p := .Path}}
+<h1>Learning path</h1>
+{{if $p.Notice}}<p class="notice">{{$p.Notice}}</p>{{end}}
+
+{{with $p.Changes}}
+<div class="notice">
+  <strong>Path updated.</strong>
+  {{if .Added}}Added: {{range $i, $s := .Added}}{{if $i}}, {{end}}{{$s.Name}}{{end}}.{{end}}
+  {{if .Obsoleted}}No longer needed: {{range $i, $s := .Obsoleted}}{{if $i}}, {{end}}{{$s.Name}}{{end}}.{{end}}
+  {{if .Kept}}Kept: {{len .Kept}}.{{end}}
+  {{if .KeptDone}}Done steps kept: {{len .KeptDone}}.{{end}}
+  {{if .DoneStillMissing}}Done but needed at a higher level: {{range $i, $s := .DoneStillMissing}}{{if $i}}, {{end}}{{$s.Name}}{{end}}.{{end}}
+  {{if not (or .Added .Obsoleted .Kept .KeptDone)}}Nothing to change.{{end}}
+</div>
+{{end}}
+
+<form method="post" action="/users/{{$p.UserID}}/path">
+  <button>Update the path from the gap</button>
+</form>
+
+{{if $p.Steps}}
+<p>Progress: {{$p.Done}} done, {{$p.Todo}} to do.</p>
+{{with $p.Next}}<p class="next">Next: <strong>{{.Name}}</strong>, from {{.FromName}} to {{.Target}} · {{.TargetName}}.</p>{{end}}
+<table>
+  <tr><th>#</th><th>Skill</th><th>From</th><th>Target</th><th>Why</th><th>Status</th><th></th></tr>
+  {{range $i, $s := $p.Steps}}
+  <tr class="status-{{$s.Status}}">
+    <td>{{add1 $i}}</td>
+    <td>{{$s.Name}}</td>
+    <td>{{$s.FromName}}</td>
+    <td>{{$s.Target}} · {{$s.TargetName}}</td>
+    <td>{{$s.Reason}}</td>
+    <td>{{$s.Status}}</td>
+    <td>{{if eq $s.Status "todo"}}<form class="inline" method="post" action="/users/{{$p.UserID}}/path/steps/{{$s.SkillID}}/done"><button>Mark done</button></form>{{end}}</td>
+  </tr>
+  {{end}}
+</table>
+{{else}}
+<p class="muted">No path yet. Set a goal, then update the path.</p>
+{{end}}
+{{end}}

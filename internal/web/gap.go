@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -59,16 +60,8 @@ func (s *Server) putManual(w http.ResponseWriter, r *http.Request) {
 	if !s.decode(w, r, &req) {
 		return
 	}
-	o := profile.Override{SkillID: skillID, Level: req.Level}
-	switch req.Action {
-	case "add":
-	case "remove":
-		o.Remove = true
-	default:
-		s.writeError(w, http.StatusBadRequest, fmt.Errorf("action %q is not add or remove", req.Action))
-		return
-	}
-	if err := profile.CheckOverride(o); err != nil {
+	o, err := parseOverride(skillID, req.Action, req.Level)
+	if err != nil {
 		s.writeError(w, http.StatusBadRequest, err)
 		return
 	}
@@ -76,6 +69,22 @@ func (s *Server) putManual(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.writeGap(w, r, id)
+}
+
+// parseOverride builds and checks a manual gap change from an action name.
+func parseOverride(skillID int, action string, level int) (profile.Override, error) {
+	o := profile.Override{SkillID: skillID, Level: level}
+	switch action {
+	case "add":
+	case "remove":
+		o.Remove = true
+	default:
+		return profile.Override{}, fmt.Errorf("action %q is not add or remove", action)
+	}
+	if err := profile.CheckOverride(o); err != nil {
+		return profile.Override{}, err
+	}
+	return o, nil
 }
 
 func (s *Server) deleteManual(w http.ResponseWriter, r *http.Request) {
@@ -93,16 +102,23 @@ func (s *Server) deleteManual(w http.ResponseWriter, r *http.Request) {
 	s.writeGap(w, r, id)
 }
 
-// writeGap computes and writes the user's gap.
 func (s *Server) writeGap(w http.ResponseWriter, r *http.Request, id int64) {
-	p, err := s.profiles.Profile(r.Context(), id)
+	v, err := s.gapView(r.Context(), id)
 	if !s.storeOK(w, err) {
 		return
 	}
+	s.writeJSON(w, http.StatusOK, v)
+}
+
+// gapView computes the user's gap in its JSON shape, also used by the pages.
+func (s *Server) gapView(ctx context.Context, id int64) (gapJSON, error) {
+	p, err := s.profiles.Profile(ctx, id)
+	if err != nil {
+		return gapJSON{}, err
+	}
 	res, notice, err := s.computeGap(p)
 	if err != nil {
-		s.serverError(w, err)
-		return
+		return gapJSON{}, err
 	}
 	out := gapJSON{UserID: id, Notice: notice, Goal: toProfileJSON(p, s.graph, s.roles).Goal}
 	out.Missing = make([]gapItemJSON, 0, len(res.Missing))
@@ -124,7 +140,7 @@ func (s *Server) writeGap(w http.ResponseWriter, r *http.Request, id int64) {
 		}
 		out.Manual = append(out.Manual, m)
 	}
-	s.writeJSON(w, http.StatusOK, out)
+	return out, nil
 }
 
 // computeGap computes a profile's gap. With no goal yet, or a project goal

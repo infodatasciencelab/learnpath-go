@@ -1,21 +1,32 @@
-// Package web serves the JSON API under /api. The HTML pages come in M6.
+// Package web serves the JSON API under /api and the HTML pages, which offer
+// the same use cases, under /users.
 package web
 
 import (
+	"cmp"
 	"context"
+	"embed"
+	"fmt"
+	"html/template"
 	"log/slog"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/infodatasciencelab/learnpath-go/internal/profile"
 	"github.com/infodatasciencelab/learnpath-go/internal/roadmap"
 	"github.com/infodatasciencelab/learnpath-go/internal/roles"
 	"github.com/infodatasciencelab/learnpath-go/internal/skills"
+	"github.com/infodatasciencelab/learnpath-go/internal/store"
 )
+
+//go:embed templates/*.html
+var templateFiles embed.FS
 
 // Profiles is the storage the handlers need. *store.Store implements it.
 type Profiles interface {
 	CreateUser(ctx context.Context, name string) (int64, error)
+	ListUsers(ctx context.Context) ([]store.User, error)
 	Profile(ctx context.Context, userID int64) (profile.Profile, error)
 	SetSkill(ctx context.Context, userID int64, sl profile.SkillLevel) error
 	DeleteSkill(ctx context.Context, userID int64, skillID int) error
@@ -27,17 +38,31 @@ type Profiles interface {
 	CompleteStep(ctx context.Context, userID int64, skillID int) error
 }
 
-// Server holds the handlers' dependencies.
+// Server holds the handlers' dependencies. It is read-only after New.
 type Server struct {
 	profiles Profiles
 	graph    *skills.Graph
 	roles    []roles.Role
 	logger   *slog.Logger
+	pages    map[string]*template.Template
+	byName   []skills.Skill // every skill sorted by name, for the forms
 }
 
-// New returns a Server. Nothing is shared between Servers.
-func New(profiles Profiles, graph *skills.Graph, rs []roles.Role, logger *slog.Logger) *Server {
-	return &Server{profiles: profiles, graph: graph, roles: rs, logger: logger}
+// New returns a Server, with its page templates parsed. Nothing is shared
+// between Servers.
+func New(profiles Profiles, graph *skills.Graph, rs []roles.Role, logger *slog.Logger) (*Server, error) {
+	s := &Server{profiles: profiles, graph: graph, roles: rs, logger: logger, pages: map[string]*template.Template{}}
+	funcs := template.FuncMap{"levelName": skills.LevelName, "add1": func(i int) int { return i + 1 }}
+	for _, name := range []string{"home", "profile", "gap", "path", "error"} {
+		t, err := template.New("layout.html").Funcs(funcs).ParseFS(templateFiles, "templates/layout.html", "templates/"+name+".html")
+		if err != nil {
+			return nil, fmt.Errorf("parse template %s: %w", name, err)
+		}
+		s.pages[name] = t
+	}
+	s.byName = graph.All()
+	slices.SortFunc(s.byName, func(a, b skills.Skill) int { return cmp.Compare(a.Name, b.Name) })
+	return s, nil
 }
 
 // Handler returns the routes, wrapped in request logging.
@@ -54,6 +79,20 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/users/{id}/path", s.getPath)
 	mux.HandleFunc("POST /api/users/{id}/path", s.postPath)
 	mux.HandleFunc("POST /api/users/{id}/path/steps/{skillID}/done", s.completeStep)
+
+	// Pages: GET renders, POST changes and redirects (303) back to a page.
+	mux.HandleFunc("GET /{$}", s.homePage)
+	mux.HandleFunc("POST /users", s.createUserForm)
+	mux.HandleFunc("GET /users/{id}", s.profilePage)
+	mux.HandleFunc("POST /users/{id}/skills", s.setSkillForm)
+	mux.HandleFunc("POST /users/{id}/skills/{skillID}/delete", s.deleteSkillForm)
+	mux.HandleFunc("POST /users/{id}/goal", s.setGoalForm)
+	mux.HandleFunc("GET /users/{id}/gap", s.gapPage)
+	mux.HandleFunc("POST /users/{id}/gap/manual", s.setManualForm)
+	mux.HandleFunc("POST /users/{id}/gap/manual/{skillID}/undo", s.undoManualForm)
+	mux.HandleFunc("GET /users/{id}/path", s.pathPage)
+	mux.HandleFunc("POST /users/{id}/path", s.rebuildPathForm)
+	mux.HandleFunc("POST /users/{id}/path/steps/{skillID}/done", s.completeStepForm)
 	return s.logRequests(mux)
 }
 

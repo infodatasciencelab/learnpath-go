@@ -1,4 +1,5 @@
-// Command learnpath runs the learning-path service: a JSON API under /api.
+// Command learnpath runs the learning-path service: a JSON API under /api and
+// HTML pages from / (open http://localhost:8080 by default).
 package main
 
 import (
@@ -43,9 +44,13 @@ func run(ctx context.Context, logger *slog.Logger, addr, dbPath string) error {
 	}
 	defer st.Close()
 
+	ws, err := web.New(st, d.Graph, d.Roles, logger)
+	if err != nil {
+		return err
+	}
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           web.New(st, d.Graph, d.Roles, logger).Handler(),
+		Handler:           ws.Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	errc := make(chan error, 1)

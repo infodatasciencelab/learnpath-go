@@ -1,0 +1,63 @@
+{{define "content"}}
+{{$g := .Gap}}
+<h1>Gap</h1>
+{{with $g.Goal}}
+<p>Goal:
+  {{if eq .Kind "role"}}role <strong>{{.RoleName}}</strong>
+  {{else if eq .Kind "stack"}}new stack <strong>{{.SkillName}}</strong>
+  {{else}}project <strong>{{.Project}}</strong>{{end}}
+</p>
+{{end}}
+{{if $g.Notice}}<p class="notice">{{$g.Notice}}</p>{{end}}
+
+<h2>Missing skills</h2>
+{{if $g.Missing}}
+<table>
+  <tr><th>Skill</th><th>You have</th><th>Target</th><th>Why</th><th></th></tr>
+  {{range $g.Missing}}
+  <tr>
+    <td>{{.Name}}</td>
+    <td>{{.CurrentName}}</td>
+    <td>{{.Target}} · {{.TargetName}}</td>
+    <td>{{.Reason}}</td>
+    <td>
+      <form class="inline" method="post" action="/users/{{$g.UserID}}/gap/manual">
+        <input type="hidden" name="skill_id" value="{{.SkillID}}">
+        <input type="hidden" name="action" value="remove">
+        <button>Remove</button>
+      </form>
+    </td>
+  </tr>
+  {{end}}
+</table>
+<p><a href="/users/{{$g.UserID}}/path">Go to the learning path</a></p>
+{{else}}
+<p class="muted">Nothing missing.</p>
+{{end}}
+
+<h2>Your manual changes</h2>
+{{if $g.Manual}}
+<table>
+  <tr><th>Skill</th><th>Change</th><th></th></tr>
+  {{range $g.Manual}}
+  <tr>
+    <td>{{.Name}}</td>
+    <td>{{if eq .Action "add"}}added at {{.Level}} · {{levelName .Level}}{{else}}removed{{end}}</td>
+    <td><form class="inline" method="post" action="/users/{{$g.UserID}}/gap/manual/{{.SkillID}}/undo"><button>Undo</button></form></td>
+  </tr>
+  {{end}}
+</table>
+{{else}}
+<p class="muted">None. Manual changes stay when the goal changes, until you undo them.</p>
+{{end}}
+
+<form method="post" action="/users/{{$g.UserID}}/gap/manual">
+  <fieldset>
+    <legend>Add a skill to the gap</legend>
+    <input type="hidden" name="action" value="add">
+    <label>Skill <select name="skill_id">{{range .Skills}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></label>
+    <label>Target <select name="level">{{range .Levels}}<option value="{{.}}">{{.}} · {{levelName .}}</option>{{end}}</select></label>
+    <button>Add</button>
+  </fieldset>
+</form>
+{{end}}
