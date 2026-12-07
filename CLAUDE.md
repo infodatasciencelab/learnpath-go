@@ -53,6 +53,10 @@ outcome as a `Dn` entry in the work log.
 
 `go test -race` and `staticcheck` run in GitHub Actions only.
 
+A `PostToolUse` hook (`.claude/settings.json` → `tools/gofmthook`) formats
+every edited `.go` file. It never blocks an edit; a file with a syntax error
+is left as written.
+
 ## Go style rules
 
 - `gofmt` clean, `go vet` clean, before every commit.

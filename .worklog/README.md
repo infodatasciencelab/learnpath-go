@@ -37,7 +37,7 @@ The first command should list the commits for that decision. The second should s
 |---|---|
 | Stack you built in | Go |
 | Interface (API, CLI, UI, other) | JSON API plus server-rendered pages (`html/template`) |
-| Coding agent(s) and model(s) | Claude Code, Claude Opus 5.5 |
+| Coding agent(s) and model(s) | Claude Code, Claude Opus 5.5, with the official gopls-lsp plugin |
 | LLM used in the agent feature | Claude Haiku 5.5 (`claude-haiku-5-5`) |
 | Extensions built, if any | Planned, not built yet: dry-run preview of a goal change; Markdown export of a path |
 
@@ -54,7 +54,19 @@ Copy the block below once per decision.
 - **Choice:** rebuild step by step.
 - **Why:** the prototype worked, but its history could not be fixed without rewriting it, its session logs were incomplete and outside git, and most design choices were taken in a planning session outside the build log, so the judges could not see who decided what. Rebuilding keeps the good design, puts every decision in this session, and starts with the rules that the prototype learned late (`CLAUDE.md`). Trade-off: we spend part of the time again on work that existed.
 - **Agent's role:** read the case study, proposed `CLAUDE.md`; I added the decision rule, the folder boundaries, the Go version rule and the work log rules.
-- **Commits:** added in the next commit (a commit can't contain its own hash)
+- **Commits:** `f5ad368`
+- **Looking back:**
+
+### D2. Format Go files after every agent edit with a hook written in Go
+
+- **When:** day 4
+- **Area:** agent setup, tooling
+- **Context:** the agent writes most of the Go code, and every file must stay gofmt-clean. In the prototype, style problems were found only at review. This Windows PC has no jq and no make.
+- **Options considered:** a bash one-liner in `settings.json` that parses the hook JSON with `sed`; a PowerShell hook using `ConvertFrom-Json`; a small Go program run by the hook.
+- **Choice:** a Go program, `tools/gofmthook`, run by a Claude Code `PostToolUse` hook on `Edit|Write`.
+- **Why:** it parses the hook JSON properly, works the same on Windows, macOS and Linux, and is tested like the rest of the code. The bash version parses JSON with a regex; the PowerShell version breaks on macOS and Linux. The hook always exits 0, so it can never block or undo an edit. It needed `go.mod` now: I set the `go` directive to 1.22, the lowest version our code will need (method patterns in `ServeMux`, per-iteration loop variables), so judges with an older Go can build it; dependencies may raise it later. Trade-off: about 50 lines of Go to maintain, and the first run after a change has to compile.
+- **Agent's role:** I set the constraints: it must work on this Windows PC without jq or make, never fail on non-Go files, and never block or undo an edit. The agent proposed three options within them and recommended the Go program; I chose it for the reasons above and asked for the `go.mod` version choice to be recorded here. I also moved the agent's live check out of the hook's own folder, where a scratch file would have broken the hook's build.
+- **Commits:** added in the next commit
 - **Looking back:**
 
 ---

@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "go -C \"$CLAUDE_PROJECT_DIR\" run ./tools/gofmthook",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}
