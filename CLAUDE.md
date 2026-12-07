@@ -172,6 +172,7 @@ depend on hand-typed line numbers, and can't be reviewed as a diff.
 
 Personal notes, the restart kit, `*.db`, `.env`, binaries. Session logs are
 exported to `agent-logs/` last, after the final code commit, scrubbed of local
-paths, emails and account IDs, then checked with `git ls-files agent-logs` and
+paths, emails and account IDs (`go run ./tools/scrublogs -out agent-logs …`,
+then `-check`), then checked with `git ls-files agent-logs` and
 a search for the user's personal email (run locally, never written into a
 committed file).

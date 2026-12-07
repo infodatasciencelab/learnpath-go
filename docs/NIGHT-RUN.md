@@ -21,8 +21,8 @@ green). `main` is not touched; the user fast-forwards it after review.
 | 1 | M4: path and progress | done (see log) |
 | 2 | Pages for profile, gap and path | done (see log) |
 | 3 | Agent, offline: Advisor, Guard, fallback, scripted tool loop, LLM_MODE, fallback eval | done offline; needs a live test by the user |
-| 4 | Session-log scrubber tool | in progress |
-| 5 | README draft | to do |
+| 4 | Session-log scrubber tool | done; not run on the real logs (they are outside the repo) |
+| 5 | README draft | in progress |
 
 ## Decisions taken unattended (to be confirmed)
 
@@ -44,6 +44,10 @@ green). `main` is not touched; the user fast-forwards it after review.
   - The fallback uses spelling-only aliases, at level 3.
   - Limits: 8 turns; 1-12 skills; reasons of at most 200 characters; Guard size limits; a 90-second cap on a whole run.
   - The live eval test is skipped unless `LLM_MODE=live` and `EVAL_LIVE=1` are set.
+- **D15, the scrubber.**
+  - It learns user names from home paths, so no real name is ever typed or committed.
+  - Outputs are renamed `session-NN.jsonl`; `-check` re-scans the files and exits 1 if anything sensitive is still found.
+  - It deliberately over-scrubs: any occurrence of a learned name, in any case, is replaced.
 
 ## Parked
 
@@ -78,3 +82,10 @@ green). `main` is not touched; the user fast-forwards it after review.
   - The store has a `goal_picks` table; `gap.Targets` takes the picks; there is a new API route and a page button.
   - Checks: 284 subtests pass when run alone; curl smoke test with `LLM_MODE=off` and `fail` shows the source and the note; `LLM_MODE=bogus` stops the server.
   - **The live API was never called.**
+  - Commit `d0f1d43`, CI run 47922113521 green on both jobs (staticcheck and `-race` included).
+- **Scrubber done:**
+  - `tools/scrublogs`, with `Scrubber` (`Learn`, then `Scrub`) and `run`;
+  - 12 scrub cases, a check that a scrubbed JSONL line is still valid JSON, and end-to-end `run` tests: numbered outputs, `-check` failing on raw files and passing on scrubbed ones;
+  - all test data is made up;
+  - CLAUDE.md now points to the tool in "Never in the repo".
+  - Checks: 300 subtests pass when run alone.

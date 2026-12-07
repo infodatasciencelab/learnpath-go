@@ -221,6 +221,25 @@ Copy the block below once per decision.
   - The adapter is tested against a local HTTP server that plays the API, so the request shape and response mapping are checked without a key.
   - Trade-off: the agent is not done until it has run live. The prompt and the limits are untested against the real model.
 - **Agent's role:** taken unattended by the agent, within the design I set; to be confirmed when I test it live.
+- **Commits:** `d0f1d43`
+- **Looking back:**
+
+### D15. Scrub session logs with a tested Go tool (details taken unattended, to be confirmed)
+
+- **When:** day 4, night run
+- **Area:** tooling, privacy
+- **Context:** the session logs go into `agent-logs/` at the end. In the prototype, scrubbing was a manual step. They contain local paths with the Windows user name, emails, session and request ids, and could contain a key pasted by mistake. My instructions asked for a tested Go tool that scrubs home paths, the Windows user name, emails, ids and anything shaped like an API key.
+- **Options considered:** a list of `sed` commands; a Go tool with fixed names passed on the command line; a Go tool that learns the user names from the home paths in the logs.
+- **Choice:** `tools/scrublogs`. It first reads every input file and learns the user names from home paths (`C:\Users\NAME` with one or two backslashes, `/c/Users/NAME`, `/home/NAME`, `/Users/NAME`, and Claude Code's `C--Users-NAME-` folder names), plus any `-name` given. Then it replaces:
+  - API keys and tokens (`sk-ant-…`, `sk-…`, `ghp_…`, `github_pat_…`, `AKIA…`, bearer and `api_key=` values) with `<api-key>`;
+  - UUIDs with `<uuid>`, and prefixed ids (`msg_`, `req_`, `toolu_`, `org_`, `acct_`…) with `<id>`;
+  - emails with `<email>` (except `noreply@anthropic.com`);
+  - home folders with `~`;
+  - every other mention of a learned name with `<user>`.
+
+  Outputs are renamed `session-01.jsonl`…, because session file names are UUIDs. `-check` re-scans and exits 1 if anything is still found.
+- **Why:** learning names from the paths means no real name has to be typed into the repo or a command line, and nothing is missed because someone forgot a spelling. The tests use only made-up names, emails and keys, and check that a scrubbed JSONL line is still valid JSON. Trade-off: the tool over-scrubs (any occurrence of a learned name, in any case), which is the safe side for a log.
+- **Agent's role:** taken unattended by the agent, within the scope I set; to be confirmed. The tool was not run on the real logs tonight, because they live outside the repo.
 - **Commits:** added in the next commit
 - **Looking back:**
 
