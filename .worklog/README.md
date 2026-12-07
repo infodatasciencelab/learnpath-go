@@ -81,6 +81,30 @@ Copy the block below once per decision.
 - **Commits:** `4e4f90a`
 - **Looking back:**
 
+### D4. Reuse the prototype's roles and eval cases, with changes
+
+- **When:** day 4
+- **Area:** data, evaluation
+- **Context:** the prototype had 4 target roles (skill ids with a minimum level) and 12 hand-labelled eval cases, 4 of them describing the project without naming any technology. Every id and name was checked against `skills.json`: none is missing.
+- **Options considered:** write new roles and cases; reuse them unchanged; reuse them with changes.
+- **Choice:** reuse them with changes: a slug id per role (`backend-go`, `fullstack-ts`, `cloud-devops`, `ai-engineer`); JavaScript and Node.js at level 3 in the Full-stack TypeScript role; an `implied` field per case instead of an "implied:" prefix in the name; parsers that reject any id or name not in `skills.json`, spelled differently, or listed twice.
+- **Why:** the labels were already checked by hand and meet the "at least a third implied" rule (4 of 12); new ones would cost time without being better. Slugs give the API and forms a stable key. Without the two extra skills, a role asking TypeScript at level 4 would ask JavaScript only at level 2, through the ancestor rule. The `implied` field lets the eval report explicit and implied cases separately, so a keyword fallback that only does well on explicit cases can't hide behind one number. 12 cases keep a live eval run at about 40-50 calls. Trade-off: the banking case keeps RabbitMQ as a must although its text only says "a message queue"; it is the only queue in the graph, so the label stays, and the README will say that this case is partly implied.
+- **Agent's role:** I asked the agent to review the prototype's two files with me. It checked every id and name against `skills.json` and proposed the changes; I accepted them.
+- **Commits:** added in the next commit
+- **Looking back:**
+
+### D5. Embed the data files in the binary through a package at the repo root
+
+- **When:** day 4
+- **Area:** architecture, data
+- **Context:** the service needs `skills.json`, the roles and the eval cases at runtime. `skills.json` is the starter's file and stays unchanged at the repo root, and `go:embed` only reaches files in the package's own folder or below.
+- **Options considered:** a small package at the repo root that embeds the files; read them from disk with paths relative to the repo root; copy `skills.json` into a package folder with `go generate` and embed the copy.
+- **Choice:** the root package `learnpath` (`data.go`) embeds `skills.json`, `data/roles.json` and `data/eval_cases.json`, and `Load` parses and validates them at startup.
+- **Why:** the binary must run from any folder with the data inside it, and `skills.json` must stay untouched at the root. Reading from disk breaks when the working directory changes; a generated copy can drift from the original. Trade-offs: a Go file at the repo root, a less common layout; changing the data needs a rebuild.
+- **Agent's role:** the agent pointed out that `go:embed` can't reach a parent folder and proposed the three options, recommending the root package. I chose it for the reasons above.
+- **Commits:** added in the next commit
+- **Looking back:**
+
 ---
 
 ### Example
@@ -102,3 +126,5 @@ Copy the block below once per decision.
 ## Anything else
 
 Optional: known limitations, shortcuts you took because of the five-day window, or what you'd build next.
+
+**Reuse from a first prototype.** This repo rebuilds an earlier prototype (D1). Reused: its design, as written up in a case study kept outside the repo, and its target roles and eval cases, with the changes in D4. No code was copied from it.

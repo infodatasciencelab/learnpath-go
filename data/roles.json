@@ -1,0 +1,50 @@
+[
+  {
+    "id": "backend-go",
+    "name": "Backend Go Developer",
+    "skills": [
+      {"skill_id": 52, "min_level": 4},
+      {"skill_id": 377, "min_level": 3},
+      {"skill_id": 14, "min_level": 3},
+      {"skill_id": 13, "min_level": 3},
+      {"skill_id": 233, "min_level": 3},
+      {"skill_id": 71, "min_level": 2}
+    ]
+  },
+  {
+    "id": "fullstack-ts",
+    "name": "Full-stack TypeScript Developer",
+    "skills": [
+      {"skill_id": 26, "min_level": 4},
+      {"skill_id": 7, "min_level": 3},
+      {"skill_id": 9, "min_level": 3},
+      {"skill_id": 33, "min_level": 3},
+      {"skill_id": 113, "min_level": 3},
+      {"skill_id": 14, "min_level": 2},
+      {"skill_id": 233, "min_level": 3}
+    ]
+  },
+  {
+    "id": "cloud-devops",
+    "name": "Cloud DevOps Engineer",
+    "skills": [
+      {"skill_id": 13, "min_level": 4},
+      {"skill_id": 88, "min_level": 3},
+      {"skill_id": 152, "min_level": 3},
+      {"skill_id": 17, "min_level": 3},
+      {"skill_id": 1183, "min_level": 3},
+      {"skill_id": 204, "min_level": 3}
+    ]
+  },
+  {
+    "id": "ai-engineer",
+    "name": "AI Engineer",
+    "skills": [
+      {"skill_id": 75, "min_level": 4},
+      {"skill_id": 1574, "min_level": 3},
+      {"skill_id": 559, "min_level": 3},
+      {"skill_id": 1319, "min_level": 2},
+      {"skill_id": 612, "min_level": 2}
+    ]
+  }
+]

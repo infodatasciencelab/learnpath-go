@@ -1,0 +1,86 @@
+[
+  {
+    "name": "banking backend",
+    "project": "A mobile banking backend with a REST API, Postgres, a message queue for payments and deploy on Kubernetes",
+    "implied": false,
+    "must": ["REST API", "PostgreSQL", "RabbitMQ", "Kubernetes"],
+    "allowed": ["API", "Docker", "SQL", "DevOps", "Microservices", "JWT", "Golang", "Redis", "Linux", "Git"]
+  },
+  {
+    "name": "realtime chat in go",
+    "project": "A realtime chat server written in Go, with Redis for presence and a small React front end",
+    "implied": false,
+    "must": ["Golang", "Redis", "React.js"],
+    "allowed": ["JavaScript", "TypeScript", "HTML", "CSS", "NoSQL", "API", "REST API", "Docker", "Vite"]
+  },
+  {
+    "name": "rag assistant",
+    "project": "An internal assistant that answers questions over company documents using retrieval augmented generation and the OpenAI API, served by a FastAPI backend",
+    "implied": false,
+    "must": ["RAG", "OpenAI API", "FastAPI"],
+    "allowed": ["Python", "AI Engineering", "AI", "Prompt Engineering", "LangChain", "Machine Learning", "API", "REST API", "PostgreSQL", "Docker"]
+  },
+  {
+    "name": "next.js shop",
+    "project": "An e-commerce storefront in Next.js with TypeScript and Tailwind, payments through an API, products in MongoDB",
+    "implied": false,
+    "must": ["Next.js", "TypeScript", "Tailwind", "MongoDB"],
+    "allowed": ["React.js", "JavaScript", "Node.js", "CSS", "HTML", "API", "REST API", "NoSQL", "JWT"]
+  },
+  {
+    "name": "cross-platform mobile app",
+    "project": "A fitness tracking app for iPhone and Android built once with Flutter, with Firebase for login and data",
+    "implied": false,
+    "must": ["Flutter", "Firebase"],
+    "allowed": ["Dart", "Mobile", "iOS", "Android", "NoSQL", "API"]
+  },
+  {
+    "name": "infrastructure as code",
+    "project": "Infrastructure as code on AWS with Terraform, CI/CD in GitHub Actions, serverless functions on Lambda and files on S3",
+    "implied": false,
+    "must": ["Terraform", "AWS", "GitHub Actions", "AWS Lambda", "AWS S3"],
+    "allowed": ["DevOps", "Git", "Bash", "Linux", "Python", "Docker"]
+  },
+  {
+    "name": "data dashboard",
+    "project": "A sales dashboard: clean data with Pandas, store it in MySQL and publish reports in Power BI",
+    "implied": false,
+    "must": ["Pandas", "MySQL", "Microsoft Power BI"],
+    "allowed": ["Python", "SQL", "Data Analytics", "Data Engineering", "NumPy", "Microsoft Power Platform"]
+  },
+  {
+    "name": "enterprise java service",
+    "project": "A Spring Boot microservice in Java with Oracle, tested end to end with Playwright and deployed with Jenkins",
+    "implied": false,
+    "must": ["Spring Boot", "Java", "Oracle", "Playwright", "Jenkins"],
+    "allowed": ["Microservices", "SQL", "REST API", "API", "Automation Testing", "QA", "DevOps", "Docker", "TypeScript", "JavaScript"]
+  },
+  {
+    "name": "containers and pipeline",
+    "project": "Split our monolith into small services that run in containers on an orchestrator, with a pipeline that builds and deploys them on every merge",
+    "implied": true,
+    "must": ["Microservices", "Docker", "Kubernetes"],
+    "allowed": ["DevOps", "GitHub Actions", "Jenkins", "GitLab", "Azure DevOps", "Linux", "Terraform", "Git", "API", "REST API", "Golang", "Bash"]
+  },
+  {
+    "name": "docs chatbot",
+    "project": "A chatbot that answers employee questions from our documentation by retrieving the relevant pages and asking a large language model",
+    "implied": true,
+    "must": ["RAG", "AI Engineering"],
+    "allowed": ["OpenAI API", "LangChain", "Python", "Prompt Engineering", "AI", "Machine Learning", "FastAPI", "PostgreSQL", "API", "REST API", "NoSQL"]
+  },
+  {
+    "name": "native iPhone app",
+    "project": "A native iPhone app for field technicians that keeps working offline and syncs when back online",
+    "implied": true,
+    "must": ["iOS", "Mobile"],
+    "allowed": ["SQLite", "Firebase", "NoSQL", "API", "REST API", "Design", "Figma"]
+  },
+  {
+    "name": "browser tests in CI",
+    "project": "Automated browser tests that click through our web shop checkout on every pull request",
+    "implied": true,
+    "must": ["Automation Testing"],
+    "allowed": ["Playwright", "Cypress", "Selenium", "QA", "GitHub Actions", "GitLab", "Jenkins", "JavaScript", "TypeScript", "Jest", "Azure DevOps", "Git"]
+  }
+]
