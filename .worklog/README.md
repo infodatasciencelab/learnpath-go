@@ -35,27 +35,27 @@ The first command should list the commits for that decision. The second should s
 
 | | |
 |---|---|
-| Stack you built in | |
-| Interface (API, CLI, UI, other) | |
-| Coding agent(s) and model(s) | |
-| LLM used in the agent feature | |
-| Extensions built, if any | |
+| Stack you built in | Go |
+| Interface (API, CLI, UI, other) | JSON API plus server-rendered pages (`html/template`) |
+| Coding agent(s) and model(s) | Claude Code, Claude Opus 5.5 |
+| LLM used in the agent feature | Claude Haiku 5.5 (`claude-haiku-5-5`) |
+| Extensions built, if any | Planned, not built yet: dry-run preview of a goal change; Markdown export of a path |
 
 ## Decisions
 
 Copy the block below once per decision.
 
-### D1. Title of the decision
+### D1. Rebuild in a new repo from a written case study, instead of continuing the prototype
 
-- **When:** day 1, 2, 3, 4 or 5
-- **Area:** for example architecture, data, testing, tooling, interface, agent setup
-- **Context:** what problem or question you faced
-- **Options considered:** the alternatives you weighed, at least two
-- **Choice:** what you went with
-- **Why:** the reasons, including trade-offs you accepted
-- **Agent's role:** what you asked your coding agent to do here, and where you steered, corrected or overruled it
-- **Commits:** short hashes of the commits tagged `Decision: D1`, filled in as you go
-- **Looking back:** would you decide the same way? What would you change with more time?
+- **When:** day 4
+- **Area:** agent setup, process
+- **Context:** a first prototype, built after kick-off, worked, but its git history, session logs and decision trail had problems. I wrote them up in a case study with Claude in a separate chat, outside this build session (the case study is kept outside this repo), and had to choose how to continue.
+- **Options considered:** keep working in the prototype repo; copy its code into a new repo; rebuild step by step from the case study, with the rules written first.
+- **Choice:** rebuild step by step.
+- **Why:** the prototype worked, but its history could not be fixed without rewriting it, its session logs were incomplete and outside git, and most design choices were taken in a planning session outside the build log, so the judges could not see who decided what. Rebuilding keeps the good design, puts every decision in this session, and starts with the rules that the prototype learned late (`CLAUDE.md`). Trade-off: we spend part of the time again on work that existed.
+- **Agent's role:** read the case study, proposed `CLAUDE.md`; I added the decision rule, the folder boundaries, the Go version rule and the work log rules.
+- **Commits:** added in the next commit (a commit can't contain its own hash)
+- **Looking back:**
 
 ---
 

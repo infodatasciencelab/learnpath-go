@@ -1,0 +1,8 @@
+# Keep LF line endings in the repo and in every working copy.
+* text=auto eol=lf
+
+# Binary files: never touch line endings.
+*.png binary
+*.jpg binary
+*.gif binary
+*.ico binary

@@ -1,0 +1,22 @@
+# Databases created by the service
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Secrets
+.env
+.env.*
+
+# Build output
+/learnpath
+*.exe
+/bin/
+
+# Test and coverage output
+*.test
+*.out
+coverage.*
+
+# Local Claude Code settings (may hold machine paths)
+.claude/settings.local.json
