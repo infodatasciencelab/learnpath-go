@@ -7,13 +7,18 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/infodatasciencelab/learnpath-go/internal/gap"
 	"github.com/infodatasciencelab/learnpath-go/internal/profile"
+	"github.com/infodatasciencelab/learnpath-go/internal/roadmap"
 
 	_ "modernc.org/sqlite" // registers the "sqlite" driver (pure Go, no CGO)
 )
 
-// ErrNotFound is returned when a user does not exist.
+// ErrNotFound is returned when a user, or a path step, does not exist.
 var ErrNotFound = errors.New("not found")
+
+// ErrStepObsolete is returned when completing a step that is obsolete.
+var ErrStepObsolete = errors.New("step is obsolete")
 
 // Store is a SQLite-backed profile store. Values passed in are expected to be
 // validated already (package profile); the schema's CHECK constraints are a
@@ -52,6 +57,16 @@ func schema() []string {
 		level    INTEGER NOT NULL DEFAULT 0,
 		PRIMARY KEY (user_id, skill_id),
 		CHECK ((action = 'add' AND level BETWEEN 1 AND 5) OR (action = 'remove' AND level = 0))
+	)`,
+		// The learning path: one step per skill, merged on every rebuild.
+		`CREATE TABLE IF NOT EXISTS path_steps (
+		user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		skill_id     INTEGER NOT NULL,
+		from_level   INTEGER NOT NULL CHECK (from_level BETWEEN 0 AND 5),
+		target_level INTEGER NOT NULL CHECK (target_level BETWEEN 1 AND 5),
+		reason       TEXT NOT NULL,
+		status       TEXT NOT NULL CHECK (status IN ('todo', 'done', 'obsolete')),
+		PRIMARY KEY (user_id, skill_id)
 	)`,
 	}
 }
@@ -226,6 +241,85 @@ func (s *Store) SetGoal(ctx context.Context, userID int64, g profile.Goal) error
 				kind = excluded.kind, role_id = excluded.role_id,
 				project = excluded.project, skill_id = excluded.skill_id`,
 			userID, string(g.Kind), g.RoleID, g.Project, g.SkillID)
+		return err
+	})
+}
+
+// Path returns the user's path steps, sorted by skill id. A user without a
+// path gets an empty slice.
+func (s *Store) Path(ctx context.Context, userID int64) ([]roadmap.Step, error) {
+	var steps []roadmap.Step
+	err := s.inUserTx(ctx, userID, "read path", func(tx *sql.Tx) error {
+		rows, err := tx.QueryContext(ctx, `
+			SELECT skill_id, from_level, target_level, reason, status
+			FROM path_steps WHERE user_id = ? ORDER BY skill_id`, userID)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		steps = []roadmap.Step{}
+		for rows.Next() {
+			var st roadmap.Step
+			var reason, status string
+			if err := rows.Scan(&st.SkillID, &st.From, &st.Target, &reason, &status); err != nil {
+				return err
+			}
+			st.Reason, st.Status = gap.Reason(reason), roadmap.Status(status)
+			steps = append(steps, st)
+		}
+		return rows.Err()
+	})
+	return steps, err
+}
+
+// SavePath replaces the user's path steps.
+func (s *Store) SavePath(ctx context.Context, userID int64, steps []roadmap.Step) error {
+	return s.inUserTx(ctx, userID, "save path", func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM path_steps WHERE user_id = ?`, userID); err != nil {
+			return err
+		}
+		for _, st := range steps {
+			if _, err := tx.ExecContext(ctx, `
+				INSERT INTO path_steps (user_id, skill_id, from_level, target_level, reason, status)
+				VALUES (?, ?, ?, ?, ?, ?)`,
+				userID, st.SkillID, st.From, st.Target, string(st.Reason), string(st.Status)); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// CompleteStep marks a todo step done and raises the user's level in that
+// skill to the step's target (never lowering it; years are kept). Completing
+// a done step again changes nothing. A missing step gives ErrNotFound, an
+// obsolete one ErrStepObsolete.
+func (s *Store) CompleteStep(ctx context.Context, userID int64, skillID int) error {
+	return s.inUserTx(ctx, userID, "complete step", func(tx *sql.Tx) error {
+		var status string
+		var target int
+		err := tx.QueryRowContext(ctx,
+			`SELECT status, target_level FROM path_steps WHERE user_id = ? AND skill_id = ?`,
+			userID, skillID).Scan(&status, &target)
+		switch {
+		case errors.Is(err, sql.ErrNoRows):
+			return fmt.Errorf("step for skill %d: %w", skillID, ErrNotFound)
+		case err != nil:
+			return err
+		case roadmap.Status(status) == roadmap.StatusObsolete:
+			return fmt.Errorf("skill %d: %w", skillID, ErrStepObsolete)
+		case roadmap.Status(status) == roadmap.StatusDone:
+			return nil
+		}
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE path_steps SET status = 'done' WHERE user_id = ? AND skill_id = ?`,
+			userID, skillID); err != nil {
+			return err
+		}
+		_, err = tx.ExecContext(ctx, `
+			INSERT INTO user_skills (user_id, skill_id, level, years) VALUES (?, ?, ?, 0)
+			ON CONFLICT (user_id, skill_id) DO UPDATE SET level = max(level, excluded.level)`,
+			userID, skillID, target)
 		return err
 	})
 }

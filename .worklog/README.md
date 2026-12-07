@@ -151,7 +151,7 @@ Copy the block below once per decision.
 - **Choice:** the stack skill alone at level 3 (working), plus its ancestors at 2 like any required skill.
 - **Why:** the three goal kinds must stay distinct and easy to explain: a role is everything around a job, a stack is getting to work in one technology, a project is picked by the agent. Children in the graph are what the file happens to contain, not what learning a language means. Trade-off: a stack goal gives a short path (one step for Go).
 - **Agent's role:** the agent checked how many children the main stacks have in the graph, proposed the three options and recommended the first. I chose it for the reasons above.
-- **Commits:** added in the next commit
+- **Commits:** `6985b31`
 - **Looking back:**
 
 ### D10. Manual gap changes belong to the user and survive a goal change
@@ -163,6 +163,30 @@ Copy the block below once per decision.
 - **Choice:** they belong to the user. One change per skill (an addition at a level, or a removal), stored apart from the goal. The gap lists every manual change and marks manual additions with the reason `manual`; each change can be undone with `DELETE /api/users/{id}/gap/manual/{skillID}`. Removals apply before ancestors are added: ancestors come in only for skills that stay in the gap.
 - **Why:** an explicit choice must not be dropped silently. To limit stale entries, the gap marks every manual addition and removal as manual, and each one can be undone. A removed skill must not leave behind a foundation step that leads nowhere: removing REST API also drops API, unless another remaining skill needs it. Trade-off: after a goal change, an old manual change can still shape the gap until the user undoes it.
 - **Agent's role:** the agent raised the question, because `CLAUDE.md` said "survive recomputation" without saying whether a goal change counts. I chose this option, added the marking and undo, and asked for the domain rule to say it plainly. The agent's first version kept a removed skill's ancestors, a choice it had made without asking; it flagged this at review, and I changed it so that they are dropped.
+- **Commits:** `6985b31`
+- **Looking back:**
+
+### D11. Let the agent work unattended for one night, on a separate branch
+
+- **When:** day 4
+- **Area:** process, agent setup
+- **Context:** after M3 it was evening on day 4. The video is recorded on day 5, and a lot of work was still left: path and progress, pages, the agent feature, a log scrubber and the README. Every step so far had waited for my approval.
+- **Options considered:** stop for the night and continue together on day 5; let the agent continue alone with the usual approval rules (it would stop at the first question); let it continue alone under special rules for one night.
+- **Choice:** one unattended night on branch `night-run`, started from `main` at `6985b31`. The scope, in order: M4 (path and progress); pages for profile, gap and path; the agent feature offline only (Advisor, Guard, keyword fallback, a tool loop tested with scripted responses, `LLM_MODE`, eval in fallback mode); a tested session-log scrubber; a README draft. For this night only, the agent commits and pushes `night-run` without my approval, one commit per milestone with the usual checks and trailers. Open decisions take the agent's recommended option and are logged as "taken unattended, to be confirmed". Hard limits: never call the live Anthropic API, never touch `main`, never amend or rewrite a commit, nothing outside the repo, no secrets. A blocked item is parked in `docs/NIGHT-RUN.md`, never a reason to stop.
+- **Why:** the time left before the video is short, and the work above is well specified by the spec, `CLAUDE.md` and the decisions so far. A separate branch keeps `main` clean: I review the night's commits in the morning and fast-forward `main` myself, or fix forward. The live API stays off because the agent feature is not done until I test it live myself. Trade-off: decisions taken overnight are mine to confirm in the morning, and may need follow-up commits.
+- **Agent's role:** I set the scope, the order, the rules for being blocked and the hard limits, and gave the remaining design decisions (one step per skill, our own tool loop, read-only tools, submission with level and reason, fallback with source). The agent runs the night and keeps `docs/NIGHT-RUN.md` up to date.
+- **Commits:** added in the next commit
+- **Looking back:**
+
+### D12. Path API and merge details (taken unattended, to be confirmed)
+
+- **When:** day 4, night run
+- **Area:** API design, domain model
+- **Context:** M4 needs a way to build the path, mark steps done and merge after a goal change. My instructions settled one step per skill (current level to target, and completing it raises the level) and the merge rule in `CLAUDE.md`; the API shape and two edge cases were open.
+- **Options considered:** rebuild the path automatically on every goal or skill change, or with an explicit POST; for a done step whose skill a new goal needs at a higher level: reopen it, add a second step, or keep it done and report it.
+- **Choice:** `GET /api/users/{id}/path` shows the saved path and never rebuilds it. `POST /api/users/{id}/path` merges the current gap into it and returns a summary of the changes (`added`, `obsoleted`, `kept`, `kept_done`, `done_still_missing`). `POST /api/users/{id}/path/steps/{skillID}/done` marks a step done and raises the profile level to the step's target, in one transaction; it never lowers a higher level, repeating it changes nothing, and an obsolete step gives 409. A done step always stays done; if a new goal needs that skill at a higher level, the summary lists it under `done_still_missing`, and the gap still shows it. An obsolete step needed again is added back as todo. Path order uses Kahn's algorithm, picking the largest missing level first, then the lowest id, among the steps whose ancestors are already placed.
+- **Why:** an explicit rebuild keeps the existing routes unchanged and makes the merge summary visible, which is what the progress check has to show. Keeping a done step done follows the rule in `CLAUDE.md` to the letter; reopening it would change it. Trade-off: after a goal change the path is stale until it is rebuilt, and a skill needed at a higher level after being done is not yet a step in the path.
+- **Agent's role:** taken unattended by the agent, following the recommended option; to be confirmed.
 - **Commits:** added in the next commit
 - **Looking back:**
 

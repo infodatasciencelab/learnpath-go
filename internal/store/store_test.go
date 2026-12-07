@@ -8,7 +8,9 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/infodatasciencelab/learnpath-go/internal/gap"
 	"github.com/infodatasciencelab/learnpath-go/internal/profile"
+	"github.com/infodatasciencelab/learnpath-go/internal/roadmap"
 	"github.com/infodatasciencelab/learnpath-go/internal/store"
 )
 
@@ -127,6 +129,108 @@ func TestProfileRoundTrip(t *testing.T) {
 	}
 }
 
+// Each case starts from a fresh store holding one user, "Ada".
+func TestPath(t *testing.T) {
+	ctx := context.Background()
+	step := func(id, from, target int, s roadmap.Status) roadmap.Step {
+		return roadmap.Step{SkillID: id, From: from, Target: target, Reason: gap.ReasonGoal, Status: s}
+	}
+	docker := step(13, 1, 3, roadmap.StatusTodo)
+	postgres := step(14, 0, 3, roadmap.StatusTodo)
+
+	tests := []struct {
+		name       string
+		ops        func(s *store.Store, id int64) error
+		wantErr    error
+		wantSteps  []roadmap.Step
+		wantSkills []profile.SkillLevel
+	}{
+		{name: "no path yet",
+			ops:        func(*store.Store, int64) error { return nil },
+			wantSteps:  []roadmap.Step{},
+			wantSkills: []profile.SkillLevel{}},
+		{name: "saved steps come back sorted by skill id",
+			ops:        func(s *store.Store, id int64) error { return s.SavePath(ctx, id, []roadmap.Step{postgres, docker}) },
+			wantSteps:  []roadmap.Step{docker, postgres},
+			wantSkills: []profile.SkillLevel{}},
+		{name: "saving replaces the whole path",
+			ops: func(s *store.Store, id int64) error {
+				return errors.Join(s.SavePath(ctx, id, []roadmap.Step{docker, postgres}), s.SavePath(ctx, id, []roadmap.Step{postgres}))
+			},
+			wantSteps:  []roadmap.Step{postgres},
+			wantSkills: []profile.SkillLevel{}},
+		{name: "completing a step marks it done and raises the level, keeping years",
+			ops: func(s *store.Store, id int64) error {
+				return errors.Join(s.SetSkill(ctx, id, profile.SkillLevel{SkillID: 13, Level: 1, Years: 2}),
+					s.SavePath(ctx, id, []roadmap.Step{docker}), s.CompleteStep(ctx, id, 13))
+			},
+			wantSteps:  []roadmap.Step{step(13, 1, 3, roadmap.StatusDone)},
+			wantSkills: []profile.SkillLevel{{SkillID: 13, Level: 3, Years: 2}}},
+		{name: "completing a step for a skill not in the profile adds it",
+			ops: func(s *store.Store, id int64) error {
+				return errors.Join(s.SavePath(ctx, id, []roadmap.Step{postgres}), s.CompleteStep(ctx, id, 14))
+			},
+			wantSteps:  []roadmap.Step{step(14, 0, 3, roadmap.StatusDone)},
+			wantSkills: []profile.SkillLevel{{SkillID: 14, Level: 3}}},
+		{name: "completing never lowers a higher level",
+			ops: func(s *store.Store, id int64) error {
+				return errors.Join(s.SavePath(ctx, id, []roadmap.Step{docker}),
+					s.SetSkill(ctx, id, profile.SkillLevel{SkillID: 13, Level: 5}), s.CompleteStep(ctx, id, 13))
+			},
+			wantSteps:  []roadmap.Step{step(13, 1, 3, roadmap.StatusDone)},
+			wantSkills: []profile.SkillLevel{{SkillID: 13, Level: 5}}},
+		{name: "completing a done step again changes nothing",
+			ops: func(s *store.Store, id int64) error {
+				return errors.Join(s.SavePath(ctx, id, []roadmap.Step{docker}), s.CompleteStep(ctx, id, 13),
+					s.SetSkill(ctx, id, profile.SkillLevel{SkillID: 13, Level: 2}), s.CompleteStep(ctx, id, 13))
+			},
+			wantSteps:  []roadmap.Step{step(13, 1, 3, roadmap.StatusDone)},
+			wantSkills: []profile.SkillLevel{{SkillID: 13, Level: 2}}},
+		{name: "completing a missing step",
+			ops:     func(s *store.Store, id int64) error { return s.CompleteStep(ctx, id, 13) },
+			wantErr: store.ErrNotFound},
+		{name: "completing an obsolete step",
+			ops: func(s *store.Store, id int64) error {
+				return errors.Join(s.SavePath(ctx, id, []roadmap.Step{step(13, 0, 3, roadmap.StatusObsolete)}),
+					s.CompleteStep(ctx, id, 13))
+			},
+			wantErr: store.ErrStepObsolete},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s := openMemory(t)
+			id, err := s.CreateUser(ctx, "Ada")
+			if err != nil {
+				t.Fatalf("CreateUser: %v", err)
+			}
+			err = tt.ops(s, id)
+			if tt.wantErr != nil {
+				if !errors.Is(err, tt.wantErr) {
+					t.Fatalf("error = %v, want %v", err, tt.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("ops: %v", err)
+			}
+			steps, err := s.Path(ctx, id)
+			if err != nil {
+				t.Fatalf("Path: %v", err)
+			}
+			if !reflect.DeepEqual(steps, tt.wantSteps) {
+				t.Errorf("steps = %+v\nwant    %+v", steps, tt.wantSteps)
+			}
+			p, err := s.Profile(ctx, id)
+			if err != nil {
+				t.Fatalf("Profile: %v", err)
+			}
+			if !reflect.DeepEqual(p.Skills, tt.wantSkills) {
+				t.Errorf("skills = %+v, want %+v", p.Skills, tt.wantSkills)
+			}
+		})
+	}
+}
+
 func TestMissingUser(t *testing.T) {
 	ctx := context.Background()
 	s := openMemory(t)
@@ -140,6 +244,9 @@ func TestMissingUser(t *testing.T) {
 		{"SetGoal", func() error { return s.SetGoal(ctx, 42, profile.Goal{Kind: profile.GoalStack, SkillID: 52}) }},
 		{"SetOverride", func() error { return s.SetOverride(ctx, 42, profile.Override{SkillID: 13, Level: 3}) }},
 		{"DeleteOverride", func() error { return s.DeleteOverride(ctx, 42, 13) }},
+		{"Path", func() error { _, err := s.Path(ctx, 42); return err }},
+		{"SavePath", func() error { return s.SavePath(ctx, 42, nil) }},
+		{"CompleteStep", func() error { return s.CompleteStep(ctx, 42, 13) }},
 	}
 	for _, c := range calls {
 		t.Run(c.name, func(t *testing.T) {

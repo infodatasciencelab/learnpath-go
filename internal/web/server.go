@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/infodatasciencelab/learnpath-go/internal/profile"
+	"github.com/infodatasciencelab/learnpath-go/internal/roadmap"
 	"github.com/infodatasciencelab/learnpath-go/internal/roles"
 	"github.com/infodatasciencelab/learnpath-go/internal/skills"
 )
@@ -21,6 +22,9 @@ type Profiles interface {
 	SetGoal(ctx context.Context, userID int64, g profile.Goal) error
 	SetOverride(ctx context.Context, userID int64, o profile.Override) error
 	DeleteOverride(ctx context.Context, userID int64, skillID int) error
+	Path(ctx context.Context, userID int64) ([]roadmap.Step, error)
+	SavePath(ctx context.Context, userID int64, steps []roadmap.Step) error
+	CompleteStep(ctx context.Context, userID int64, skillID int) error
 }
 
 // Server holds the handlers' dependencies.
@@ -47,6 +51,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/users/{id}/gap", s.getGap)
 	mux.HandleFunc("PUT /api/users/{id}/gap/manual/{skillID}", s.putManual)
 	mux.HandleFunc("DELETE /api/users/{id}/gap/manual/{skillID}", s.deleteManual)
+	mux.HandleFunc("GET /api/users/{id}/path", s.getPath)
+	mux.HandleFunc("POST /api/users/{id}/path", s.postPath)
+	mux.HandleFunc("POST /api/users/{id}/path/steps/{skillID}/done", s.completeStep)
 	return s.logRequests(mux)
 }
 
