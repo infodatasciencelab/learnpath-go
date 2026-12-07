@@ -67,6 +67,10 @@ A `PostToolUse` hook (`.claude/settings.json` → `tools/gofmthook`) formats
 every edited `.go` file. It never blocks an edit; a file with a syntax error
 is left as written.
 
+Change files only with the Edit and Write tools, never by rewriting them in
+the shell (`sed`, heredocs, redirects): shell rewrites skip the gofmt hook,
+depend on hand-typed line numbers, and can't be reviewed as a diff.
+
 ## Go style rules
 
 - `gofmt` clean, `go vet` clean, before every commit.
@@ -81,6 +85,7 @@ is left as written.
 - No package-level mutable state; wire dependencies in `main`.
 - `log/slog` for logging. No `panic` outside `main` setup.
 - Table-driven tests with `t.Run`. Test through exported APIs.
+- Table-driven test cases must not depend on each other or on their order.
 - Deterministic output: sort before returning; no map-order leaks.
 
 ## Domain rules

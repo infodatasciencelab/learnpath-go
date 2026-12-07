@@ -1,0 +1,186 @@
+// Package store keeps users, their skills and their goal in one SQLite file.
+package store
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+
+	"github.com/infodatasciencelab/learnpath-go/internal/profile"
+
+	_ "modernc.org/sqlite" // registers the "sqlite" driver (pure Go, no CGO)
+)
+
+// ErrNotFound is returned when a user does not exist.
+var ErrNotFound = errors.New("not found")
+
+// Store is a SQLite-backed profile store. Values passed in are expected to be
+// validated already (package profile); the schema's CHECK constraints are a
+// second line of defence.
+type Store struct {
+	db *sql.DB
+}
+
+// schema returns the CREATE statements, run one by one at Open.
+func schema() []string {
+	return []string{
+		`CREATE TABLE IF NOT EXISTS users (
+		id   INTEGER PRIMARY KEY,
+		name TEXT NOT NULL
+	)`,
+		`CREATE TABLE IF NOT EXISTS user_skills (
+		user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		skill_id INTEGER NOT NULL,
+		level    INTEGER NOT NULL CHECK (level BETWEEN 1 AND 5),
+		years    INTEGER NOT NULL DEFAULT 0 CHECK (years >= 0),
+		PRIMARY KEY (user_id, skill_id)
+	)`,
+		`CREATE TABLE IF NOT EXISTS goals (
+		user_id  INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+		kind     TEXT NOT NULL CHECK (kind IN ('role', 'project', 'stack')),
+		role_id  TEXT NOT NULL DEFAULT '',
+		project  TEXT NOT NULL DEFAULT '',
+		skill_id INTEGER NOT NULL DEFAULT 0
+	)`,
+	}
+}
+
+// Open opens (or creates) the database at path and applies the schema. Use
+// ":memory:" for a private in-memory database, as tests do.
+func Open(ctx context.Context, path string) (*Store, error) {
+	db, err := sql.Open("sqlite", path+"?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)")
+	if err != nil {
+		return nil, fmt.Errorf("open %s: %w", path, err)
+	}
+	// One connection: SQLite has a single writer anyway, and each connection
+	// to ":memory:" would otherwise get its own empty database.
+	db.SetMaxOpenConns(1)
+
+	for _, stmt := range schema() {
+		if _, err := db.ExecContext(ctx, stmt); err != nil {
+			db.Close()
+			return nil, fmt.Errorf("apply schema: %w", err)
+		}
+	}
+	return &Store{db: db}, nil
+}
+
+// Close closes the database.
+func (s *Store) Close() error { return s.db.Close() }
+
+// CreateUser adds a user and returns their id.
+func (s *Store) CreateUser(ctx context.Context, name string) (int64, error) {
+	res, err := s.db.ExecContext(ctx, `INSERT INTO users (name) VALUES (?)`, name)
+	if err != nil {
+		return 0, fmt.Errorf("create user: %w", err)
+	}
+	id, err := res.LastInsertId()
+	if err != nil {
+		return 0, fmt.Errorf("create user: %w", err)
+	}
+	return id, nil
+}
+
+// Profile returns a user with their skills, sorted by skill id, and their goal.
+func (s *Store) Profile(ctx context.Context, userID int64) (profile.Profile, error) {
+	p := profile.Profile{ID: userID, Skills: []profile.SkillLevel{}}
+	err := s.db.QueryRowContext(ctx, `SELECT name FROM users WHERE id = ?`, userID).Scan(&p.Name)
+	if errors.Is(err, sql.ErrNoRows) {
+		return profile.Profile{}, fmt.Errorf("user %d: %w", userID, ErrNotFound)
+	}
+	if err != nil {
+		return profile.Profile{}, fmt.Errorf("read user %d: %w", userID, err)
+	}
+
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT skill_id, level, years FROM user_skills WHERE user_id = ? ORDER BY skill_id`, userID)
+	if err != nil {
+		return profile.Profile{}, fmt.Errorf("read skills of user %d: %w", userID, err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var sl profile.SkillLevel
+		if err := rows.Scan(&sl.SkillID, &sl.Level, &sl.Years); err != nil {
+			return profile.Profile{}, fmt.Errorf("read skills of user %d: %w", userID, err)
+		}
+		p.Skills = append(p.Skills, sl)
+	}
+	if err := rows.Err(); err != nil {
+		return profile.Profile{}, fmt.Errorf("read skills of user %d: %w", userID, err)
+	}
+
+	var g profile.Goal
+	err = s.db.QueryRowContext(ctx,
+		`SELECT kind, role_id, project, skill_id FROM goals WHERE user_id = ?`, userID).
+		Scan(&g.Kind, &g.RoleID, &g.Project, &g.SkillID)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		// no goal yet
+	case err != nil:
+		return profile.Profile{}, fmt.Errorf("read goal of user %d: %w", userID, err)
+	default:
+		p.Goal = &g
+	}
+	return p, nil
+}
+
+// SetSkill adds a skill to a user's profile or updates its level and years.
+func (s *Store) SetSkill(ctx context.Context, userID int64, sl profile.SkillLevel) error {
+	return s.inUserTx(ctx, userID, "set skill", func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `
+			INSERT INTO user_skills (user_id, skill_id, level, years) VALUES (?, ?, ?, ?)
+			ON CONFLICT (user_id, skill_id) DO UPDATE SET level = excluded.level, years = excluded.years`,
+			userID, sl.SkillID, sl.Level, sl.Years)
+		return err
+	})
+}
+
+// DeleteSkill removes a skill from a user's profile. Removing a skill the
+// user does not have is not an error.
+func (s *Store) DeleteSkill(ctx context.Context, userID int64, skillID int) error {
+	return s.inUserTx(ctx, userID, "delete skill", func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx,
+			`DELETE FROM user_skills WHERE user_id = ? AND skill_id = ?`, userID, skillID)
+		return err
+	})
+}
+
+// SetGoal sets the user's goal, replacing any previous one.
+func (s *Store) SetGoal(ctx context.Context, userID int64, g profile.Goal) error {
+	return s.inUserTx(ctx, userID, "set goal", func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `
+			INSERT INTO goals (user_id, kind, role_id, project, skill_id) VALUES (?, ?, ?, ?, ?)
+			ON CONFLICT (user_id) DO UPDATE SET
+				kind = excluded.kind, role_id = excluded.role_id,
+				project = excluded.project, skill_id = excluded.skill_id`,
+			userID, string(g.Kind), g.RoleID, g.Project, g.SkillID)
+		return err
+	})
+}
+
+// inUserTx runs fn in a transaction after checking that the user exists, so a
+// missing user gives ErrNotFound instead of a foreign key error.
+func (s *Store) inUserTx(ctx context.Context, userID int64, what string, fn func(*sql.Tx) error) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("%s: %w", what, err)
+	}
+	defer tx.Rollback() // no-op after Commit
+
+	var one int
+	err = tx.QueryRowContext(ctx, `SELECT 1 FROM users WHERE id = ?`, userID).Scan(&one)
+	if errors.Is(err, sql.ErrNoRows) {
+		return fmt.Errorf("%s: user %d: %w", what, userID, ErrNotFound)
+	}
+	if err != nil {
+		return fmt.Errorf("%s: %w", what, err)
+	}
+	if err := fn(tx); err != nil {
+		return fmt.Errorf("%s: %w", what, err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("%s: %w", what, err)
+	}
+	return nil
+}

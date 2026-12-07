@@ -29,7 +29,7 @@ jobs:
         with:
           go-version: ${{ matrix.go-version }}
           go-version-file: ${{ matrix.go-version-file }}
-          cache: false # no dependencies yet; turn on once go.sum exists
+          cache-dependency-path: go.sum
 
       - name: gofmt
         if: matrix.name == 'stable'

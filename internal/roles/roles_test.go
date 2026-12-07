@@ -36,6 +36,16 @@ func TestParse(t *testing.T) {
 	if req := got[0].Skills[0]; req.SkillID != 26 || req.MinLevel != 4 {
 		t.Errorf("first requirement = %+v, want TypeScript at 4", req)
 	}
+
+	for _, tt := range []struct {
+		id     string
+		wantOK bool
+	}{{"js-dev", true}, {"ts-dev", true}, {"go-dev", false}, {"", false}} {
+		r, ok := roles.Find(got, tt.id)
+		if ok != tt.wantOK || (ok && r.ID != tt.id) {
+			t.Errorf("Find(%q) = %q, %v; want ok=%v", tt.id, r.ID, ok, tt.wantOK)
+		}
+	}
 }
 
 func TestParseErrors(t *testing.T) {

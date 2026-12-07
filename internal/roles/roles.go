@@ -56,6 +56,16 @@ func Parse(data []byte, g *skills.Graph) ([]Role, error) {
 	return list, nil
 }
 
+// Find returns the role with the given id.
+func Find(rs []Role, id string) (Role, bool) {
+	for _, r := range rs {
+		if r.ID == id {
+			return r, true
+		}
+	}
+	return Role{}, false
+}
+
 func checkRequirements(r Role, g *skills.Graph) error {
 	if len(r.Skills) == 0 {
 		return fmt.Errorf("role %q: no skills", r.ID)

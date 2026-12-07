@@ -67,6 +67,7 @@ Copy the block below once per decision.
 - **Why:** it parses the hook JSON properly, works the same on Windows, macOS and Linux, and is tested like the rest of the code. The bash version parses JSON with a regex; the PowerShell version breaks on macOS and Linux. The hook always exits 0, so it can never block or undo an edit. It needed `go.mod` now: I set the `go` directive to 1.22, the lowest version our code will need (method patterns in `ServeMux`, per-iteration loop variables), so judges with an older Go can build it; dependencies may raise it later. Trade-off: about 50 lines of Go to maintain, and the first run after a change has to compile.
 - **Agent's role:** I set the constraints: it must work on this Windows PC without jq or make, never fail on non-Go files, and never block or undo an edit. The agent proposed three options within them and recommended the Go program; I chose it for the reasons above and asked for the `go.mod` version choice to be recorded here. I also moved the agent's live check out of the hook's own folder, where a scratch file would have broken the hook's build.
 - **Commits:** `fc05355`
+- **Update (day 4, D6):** the `go` directive is now 1.26, no longer 1.22. The SQLite driver needed it, and I chose its latest version over an old one that kept 1.22. The hook itself still only needs 1.22.
 - **Looking back:**
 
 ### D3. Run CI on GitHub Actions against the minimum and the latest Go
@@ -90,7 +91,7 @@ Copy the block below once per decision.
 - **Choice:** reuse them with changes: a slug id per role (`backend-go`, `fullstack-ts`, `cloud-devops`, `ai-engineer`); JavaScript and Node.js at level 3 in the Full-stack TypeScript role; an `implied` field per case instead of an "implied:" prefix in the name; parsers that reject any id or name not in `skills.json`, spelled differently, or listed twice.
 - **Why:** the labels were already checked by hand and meet the "at least a third implied" rule (4 of 12); new ones would cost time without being better. Slugs give the API and forms a stable key. Without the two extra skills, a role asking TypeScript at level 4 would ask JavaScript only at level 2, through the ancestor rule. The `implied` field lets the eval report explicit and implied cases separately, so a keyword fallback that only does well on explicit cases can't hide behind one number. 12 cases keep a live eval run at about 40-50 calls. Trade-off: the banking case keeps RabbitMQ as a must although its text only says "a message queue"; it is the only queue in the graph, so the label stays, and the README will say that this case is partly implied.
 - **Agent's role:** I asked the agent to review the prototype's two files with me. It checked every id and name against `skills.json` and proposed the changes; I accepted them.
-- **Commits:** added in the next commit
+- **Commits:** `88f539b`
 - **Looking back:**
 
 ### D5. Embed the data files in the binary through a package at the repo root
@@ -102,6 +103,42 @@ Copy the block below once per decision.
 - **Choice:** the root package `learnpath` (`data.go`) embeds `skills.json`, `data/roles.json` and `data/eval_cases.json`, and `Load` parses and validates them at startup.
 - **Why:** the binary must run from any folder with the data inside it, and `skills.json` must stay untouched at the root. Reading from disk breaks when the working directory changes; a generated copy can drift from the original. Trade-offs: a Go file at the repo root, a less common layout; changing the data needs a rebuild.
 - **Agent's role:** the agent pointed out that `go:embed` can't reach a parent folder and proposed the three options, recommending the root package. I chose it for the reasons above.
+- **Commits:** `88f539b`
+- **Looking back:**
+
+### D6. Use the latest SQLite driver and raise the Go minimum to 1.26
+
+- **When:** day 4
+- **Area:** dependencies, tooling
+- **Context:** `modernc.org/sqlite` (pure Go, no CGO) is the allowed SQLite driver. The agent measured, in a scratch module, which `go` directive each version forces: the latest, v1.64.0, needs 1.26; v1.39.0 needs 1.23; v1.36.1 is the newest that keeps 1.22.
+- **Options considered:** latest driver with Go 1.26; v1.36.1 keeping Go 1.22; v1.39.0 with Go 1.23.
+- **Choice:** v1.64.0; `go.mod` says `go 1.26.0`, still with no `toolchain` line. The CI "minimum" job follows `go.mod`, so it now tests 1.26.
+- **Why:** a two-year-old driver without later fixes is a worse trade than a higher minimum Go, and the Anthropic SDK will likely raise the directive anyway. 1.26 is the oldest Go release still supported, and older toolchains (1.21 and later) download it automatically. Trade-off: a judge with an old Go and `GOTOOLCHAIN=local` can't build without upgrading. This changes the claim in D2.
+- **Agent's role:** the agent measured the directive per driver version and recommended the latest. I chose it for the reasons above and asked for D2 to be updated.
+- **Commits:** added in the next commit
+- **Looking back:**
+
+### D7. Store years of experience per skill
+
+- **When:** day 4
+- **Area:** data model
+- **Context:** the skill profile has levels 1-5 per skill, and the spec also asks for years of experience.
+- **Options considered:** years per skill; one overall number on the profile; both.
+- **Choice:** each profile skill has a level and optional years (0 means not given, at most 60).
+- **Why:** the persona is a developer with years of Python and none of Go; one overall number can't express that, and the coach can use "8 years of Python" as context. Trade-off: one more field per skill in the form.
+- **Agent's role:** the agent proposed the three options and recommended per skill; I chose it.
+- **Commits:** added in the next commit
+- **Looking back:**
+
+### D8. JSON API under /api/users, pages without the prefix
+
+- **When:** day 4
+- **Area:** API design
+- **Context:** the service has a JSON API and server-rendered pages, and each needs URLs.
+- **Options considered:** JSON under `/api/users/...` with pages at `/users/...`; the same layout named `/api/profiles/...`; one URL per resource, with the `Accept` header choosing HTML or JSON.
+- **Choice:** `POST /api/users`, `GET /api/users/{id}`, `PUT` and `DELETE /api/users/{id}/skills/{skillID}`, `PUT /api/users/{id}/goal`. Gap and path routes will follow the same shape.
+- **Why:** the `/api` prefix keeps JSON and pages apart, so curl calls and tests are unambiguous. "users" is the name a reader expects: gap, goal and path all belong to a user. Content negotiation adds two formats to every handler for no gain here.
+- **Agent's role:** the agent proposed the three layouts and recommended `/api/users`; I chose it for the reasons above.
 - **Commits:** added in the next commit
 - **Looking back:**
 
