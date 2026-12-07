@@ -115,7 +115,7 @@ Copy the block below once per decision.
 - **Choice:** v1.64.0; `go.mod` says `go 1.26.0`, still with no `toolchain` line. The CI "minimum" job follows `go.mod`, so it now tests 1.26.
 - **Why:** a two-year-old driver without later fixes is a worse trade than a higher minimum Go, and the Anthropic SDK will likely raise the directive anyway. 1.26 is the oldest Go release still supported, and older toolchains (1.21 and later) download it automatically. Trade-off: a judge with an old Go and `GOTOOLCHAIN=local` can't build without upgrading. This changes the claim in D2.
 - **Agent's role:** the agent measured the directive per driver version and recommended the latest. I chose it for the reasons above and asked for D2 to be updated.
-- **Commits:** added in the next commit
+- **Commits:** `c3d3039`
 - **Looking back:**
 
 ### D7. Store years of experience per skill
@@ -127,7 +127,7 @@ Copy the block below once per decision.
 - **Choice:** each profile skill has a level and optional years (0 means not given, at most 60).
 - **Why:** the persona is a developer with years of Python and none of Go; one overall number can't express that, and the coach can use "8 years of Python" as context. Trade-off: one more field per skill in the form.
 - **Agent's role:** the agent proposed the three options and recommended per skill; I chose it.
-- **Commits:** added in the next commit
+- **Commits:** `c3d3039`
 - **Looking back:**
 
 ### D8. JSON API under /api/users, pages without the prefix
@@ -139,6 +139,30 @@ Copy the block below once per decision.
 - **Choice:** `POST /api/users`, `GET /api/users/{id}`, `PUT` and `DELETE /api/users/{id}/skills/{skillID}`, `PUT /api/users/{id}/goal`. Gap and path routes will follow the same shape.
 - **Why:** the `/api` prefix keeps JSON and pages apart, so curl calls and tests are unambiguous. "users" is the name a reader expects: gap, goal and path all belong to a user. Content negotiation adds two formats to every handler for no gain here.
 - **Agent's role:** the agent proposed the three layouts and recommended `/api/users`; I chose it for the reasons above.
+- **Commits:** `c3d3039`
+- **Looking back:**
+
+### D9. A new-stack goal targets that one skill at working level
+
+- **When:** day 4
+- **Area:** domain model
+- **Context:** a goal can be a role, a project or a new stack (one skill, such as Golang). The gap needs to know which skills a stack goal requires. In the graph, Golang has no children, Python has 6 and JavaScript 9 (including jQuery, Cypress and JSON).
+- **Options considered:** the stack skill alone at level 3, plus its ancestors at 2; the stack skill plus all its children in the graph at 2; borrow the requirements of a role that includes the skill, falling back to the skill alone.
+- **Choice:** the stack skill alone at level 3 (working), plus its ancestors at 2 like any required skill.
+- **Why:** the three goal kinds must stay distinct and easy to explain: a role is everything around a job, a stack is getting to work in one technology, a project is picked by the agent. Children in the graph are what the file happens to contain, not what learning a language means. Trade-off: a stack goal gives a short path (one step for Go).
+- **Agent's role:** the agent checked how many children the main stacks have in the graph, proposed the three options and recommended the first. I chose it for the reasons above.
+- **Commits:** added in the next commit
+- **Looking back:**
+
+### D10. Manual gap changes belong to the user and survive a goal change
+
+- **When:** day 4
+- **Area:** domain model
+- **Context:** the user can add a skill to the gap or remove one, and those choices must survive recomputation. It was open whether a goal change counts as recomputation or resets them.
+- **Options considered:** manual changes belong to the current goal and are reset when it changes; they belong to the user and survive a goal change.
+- **Choice:** they belong to the user. One change per skill (an addition at a level, or a removal), stored apart from the goal. The gap lists every manual change and marks manual additions with the reason `manual`; each change can be undone with `DELETE /api/users/{id}/gap/manual/{skillID}`. Removals apply before ancestors are added: ancestors come in only for skills that stay in the gap.
+- **Why:** an explicit choice must not be dropped silently. To limit stale entries, the gap marks every manual addition and removal as manual, and each one can be undone. A removed skill must not leave behind a foundation step that leads nowhere: removing REST API also drops API, unless another remaining skill needs it. Trade-off: after a goal change, an old manual change can still shape the gap until the user undoes it.
+- **Agent's role:** the agent raised the question, because `CLAUDE.md` said "survive recomputation" without saying whether a goal change counts. I chose this option, added the marking and undo, and asked for the domain rule to say it plainly. The agent's first version kept a removed skill's ancestors, a choice it had made without asking; it flagged this at review, and I changed it so that they are dropped.
 - **Commits:** added in the next commit
 - **Looking back:**
 

@@ -43,6 +43,16 @@ func schema() []string {
 		project  TEXT NOT NULL DEFAULT '',
 		skill_id INTEGER NOT NULL DEFAULT 0
 	)`,
+		// Manual gap changes belong to the user, not the goal: one row per
+		// skill, either an addition at a level or a removal (level 0).
+		`CREATE TABLE IF NOT EXISTS gap_overrides (
+		user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		skill_id INTEGER NOT NULL,
+		action   TEXT NOT NULL CHECK (action IN ('add', 'remove')),
+		level    INTEGER NOT NULL DEFAULT 0,
+		PRIMARY KEY (user_id, skill_id),
+		CHECK ((action = 'add' AND level BETWEEN 1 AND 5) OR (action = 'remove' AND level = 0))
+	)`,
 	}
 }
 
@@ -82,9 +92,10 @@ func (s *Store) CreateUser(ctx context.Context, name string) (int64, error) {
 	return id, nil
 }
 
-// Profile returns a user with their skills, sorted by skill id, and their goal.
+// Profile returns a user with their skills and manual gap changes, both
+// sorted by skill id, and their goal.
 func (s *Store) Profile(ctx context.Context, userID int64) (profile.Profile, error) {
-	p := profile.Profile{ID: userID, Skills: []profile.SkillLevel{}}
+	p := profile.Profile{ID: userID}
 	err := s.db.QueryRowContext(ctx, `SELECT name FROM users WHERE id = ?`, userID).Scan(&p.Name)
 	if errors.Is(err, sql.ErrNoRows) {
 		return profile.Profile{}, fmt.Errorf("user %d: %w", userID, ErrNotFound)
@@ -93,21 +104,11 @@ func (s *Store) Profile(ctx context.Context, userID int64) (profile.Profile, err
 		return profile.Profile{}, fmt.Errorf("read user %d: %w", userID, err)
 	}
 
-	rows, err := s.db.QueryContext(ctx,
-		`SELECT skill_id, level, years FROM user_skills WHERE user_id = ? ORDER BY skill_id`, userID)
-	if err != nil {
-		return profile.Profile{}, fmt.Errorf("read skills of user %d: %w", userID, err)
+	if p.Skills, err = s.readSkills(ctx, userID); err != nil {
+		return profile.Profile{}, err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var sl profile.SkillLevel
-		if err := rows.Scan(&sl.SkillID, &sl.Level, &sl.Years); err != nil {
-			return profile.Profile{}, fmt.Errorf("read skills of user %d: %w", userID, err)
-		}
-		p.Skills = append(p.Skills, sl)
-	}
-	if err := rows.Err(); err != nil {
-		return profile.Profile{}, fmt.Errorf("read skills of user %d: %w", userID, err)
+	if p.Overrides, err = s.readOverrides(ctx, userID); err != nil {
+		return profile.Profile{}, err
 	}
 
 	var g profile.Goal
@@ -123,6 +124,76 @@ func (s *Store) Profile(ctx context.Context, userID int64) (profile.Profile, err
 		p.Goal = &g
 	}
 	return p, nil
+}
+
+func (s *Store) readSkills(ctx context.Context, userID int64) ([]profile.SkillLevel, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT skill_id, level, years FROM user_skills WHERE user_id = ? ORDER BY skill_id`, userID)
+	if err != nil {
+		return nil, fmt.Errorf("read skills of user %d: %w", userID, err)
+	}
+	defer rows.Close()
+	out := []profile.SkillLevel{}
+	for rows.Next() {
+		var sl profile.SkillLevel
+		if err := rows.Scan(&sl.SkillID, &sl.Level, &sl.Years); err != nil {
+			return nil, fmt.Errorf("read skills of user %d: %w", userID, err)
+		}
+		out = append(out, sl)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read skills of user %d: %w", userID, err)
+	}
+	return out, nil
+}
+
+func (s *Store) readOverrides(ctx context.Context, userID int64) ([]profile.Override, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT skill_id, action, level FROM gap_overrides WHERE user_id = ? ORDER BY skill_id`, userID)
+	if err != nil {
+		return nil, fmt.Errorf("read gap changes of user %d: %w", userID, err)
+	}
+	defer rows.Close()
+	out := []profile.Override{}
+	for rows.Next() {
+		var o profile.Override
+		var action string
+		if err := rows.Scan(&o.SkillID, &action, &o.Level); err != nil {
+			return nil, fmt.Errorf("read gap changes of user %d: %w", userID, err)
+		}
+		o.Remove = action == "remove"
+		out = append(out, o)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read gap changes of user %d: %w", userID, err)
+	}
+	return out, nil
+}
+
+// SetOverride records a manual gap change for a skill, replacing any earlier
+// change for the same skill.
+func (s *Store) SetOverride(ctx context.Context, userID int64, o profile.Override) error {
+	action := "add"
+	if o.Remove {
+		action = "remove"
+	}
+	return s.inUserTx(ctx, userID, "set gap change", func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `
+			INSERT INTO gap_overrides (user_id, skill_id, action, level) VALUES (?, ?, ?, ?)
+			ON CONFLICT (user_id, skill_id) DO UPDATE SET action = excluded.action, level = excluded.level`,
+			userID, o.SkillID, action, o.Level)
+		return err
+	})
+}
+
+// DeleteOverride undoes the manual gap change for a skill. Undoing a change
+// that does not exist is not an error.
+func (s *Store) DeleteOverride(ctx context.Context, userID int64, skillID int) error {
+	return s.inUserTx(ctx, userID, "undo gap change", func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx,
+			`DELETE FROM gap_overrides WHERE user_id = ? AND skill_id = ?`, userID, skillID)
+		return err
+	})
 }
 
 // SetSkill adds a skill to a user's profile or updates its level and years.

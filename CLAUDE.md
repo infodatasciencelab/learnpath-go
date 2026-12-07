@@ -92,8 +92,16 @@ depend on hand-typed line numbers, and can't be reviewed as a diff.
 
 - Levels 1-5: 1 aware, 2 basic, 3 working, 4 advanced, 5 expert.
 - `skills.json` has only `id`, `name`, `parent_id`. Gap = required skills for the
-  goal plus their ancestors, ancestors required at level 2.
-- Manual additions/removals win over computed ones and survive recomputation.
+  goal plus their ancestors, ancestors required at level 2. Ancestors come in
+  only for skills that stay in the gap: a removed skill leaves no foundation
+  step behind, and an ancestor stays only if a remaining skill needs it.
+- Goal kinds stay distinct: a role is everything around a job (the role's
+  skills); a stack is getting to work in one technology (that skill at level 3);
+  a project's skills are picked by the agent.
+- Manual additions and removals in the gap belong to the user, not to the goal.
+  They win over computed ones and survive both recomputation and a goal change;
+  an explicit choice is never dropped silently. The gap marks every manual
+  addition and removal as manual, and each one can be undone.
 - Path order: topological (parent first), then largest missing level, then id.
 - Path change = merge by skill: done steps stay done, unneeded steps become
   `obsolete`, new steps are added; the response summarises the changes.

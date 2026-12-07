@@ -19,6 +19,8 @@ type Profiles interface {
 	SetSkill(ctx context.Context, userID int64, sl profile.SkillLevel) error
 	DeleteSkill(ctx context.Context, userID int64, skillID int) error
 	SetGoal(ctx context.Context, userID int64, g profile.Goal) error
+	SetOverride(ctx context.Context, userID int64, o profile.Override) error
+	DeleteOverride(ctx context.Context, userID int64, skillID int) error
 }
 
 // Server holds the handlers' dependencies.
@@ -42,6 +44,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/users/{id}/skills/{skillID}", s.putSkill)
 	mux.HandleFunc("DELETE /api/users/{id}/skills/{skillID}", s.deleteSkill)
 	mux.HandleFunc("PUT /api/users/{id}/goal", s.putGoal)
+	mux.HandleFunc("GET /api/users/{id}/gap", s.getGap)
+	mux.HandleFunc("PUT /api/users/{id}/gap/manual/{skillID}", s.putManual)
+	mux.HandleFunc("DELETE /api/users/{id}/gap/manual/{skillID}", s.deleteManual)
 	return s.logRequests(mux)
 }
 

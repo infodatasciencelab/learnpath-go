@@ -43,12 +43,23 @@ type Goal struct {
 	SkillID int
 }
 
-// Profile is a user with their skills (sorted by skill id) and optional goal.
+// Override is a manual change to the gap: add a skill at Level, or remove a
+// skill (Remove true, Level 0). Overrides belong to the user, not to the goal,
+// so they survive a goal change until the user undoes them.
+type Override struct {
+	SkillID int
+	Remove  bool
+	Level   int
+}
+
+// Profile is a user with their skills and manual gap changes (both sorted by
+// skill id) and their optional goal.
 type Profile struct {
-	ID     int64
-	Name   string
-	Skills []SkillLevel
-	Goal   *Goal
+	ID        int64
+	Name      string
+	Skills    []SkillLevel
+	Overrides []Override
+	Goal      *Goal
 }
 
 // Level returns the user's level in a skill, or 0 if the skill is not in the
@@ -82,6 +93,21 @@ func CheckLevel(level, years int) error {
 	}
 	if years < 0 || years > MaxYears {
 		return fmt.Errorf("years %d is not between 0 and %d", years, MaxYears)
+	}
+	return nil
+}
+
+// CheckOverride checks a manual gap change: an addition needs a valid level,
+// a removal must not carry one.
+func CheckOverride(o Override) error {
+	if o.Remove {
+		if o.Level != 0 {
+			return fmt.Errorf("a removal has no level, got %d", o.Level)
+		}
+		return nil
+	}
+	if !skills.ValidLevel(o.Level) {
+		return fmt.Errorf("level %d is not between %d and %d", o.Level, skills.MinLevel, skills.MaxLevel)
 	}
 	return nil
 }

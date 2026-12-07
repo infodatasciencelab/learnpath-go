@@ -100,6 +100,27 @@ func TestGoalClean(t *testing.T) {
 	}
 }
 
+func TestCheckOverride(t *testing.T) {
+	tests := []struct {
+		name    string
+		o       profile.Override
+		wantErr string
+	}{
+		{"add at level 3", profile.Override{SkillID: 13, Level: 3}, ""},
+		{"add without level", profile.Override{SkillID: 13}, "level 0"},
+		{"add at level 6", profile.Override{SkillID: 13, Level: 6}, "level 6"},
+		{"remove", profile.Override{SkillID: 13, Remove: true}, ""},
+		{"remove with level", profile.Override{SkillID: 13, Remove: true, Level: 2}, "a removal has no level"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if err := profile.CheckOverride(tt.o); !errMatches(err, tt.wantErr) {
+				t.Errorf("CheckOverride(%+v) = %v, want error %q", tt.o, err, tt.wantErr)
+			}
+		})
+	}
+}
+
 func TestProfileLevel(t *testing.T) {
 	p := profile.Profile{Skills: []profile.SkillLevel{{SkillID: 75, Level: 4}}}
 	if got := p.Level(75); got != 4 {

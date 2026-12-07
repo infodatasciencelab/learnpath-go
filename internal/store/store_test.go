@@ -31,11 +31,15 @@ func TestProfileRoundTrip(t *testing.T) {
 	roleGoal := profile.Goal{Kind: profile.GoalRole, RoleID: "backend-go"}
 	projectGoal := profile.Goal{Kind: profile.GoalProject, Project: "a chat server"}
 
+	addDocker := profile.Override{SkillID: 13, Level: 3}
+	removeGit := profile.Override{SkillID: 233, Remove: true}
+
 	tests := []struct {
-		name       string
-		ops        func(s *store.Store, id int64) error
-		wantSkills []profile.SkillLevel
-		wantGoal   *profile.Goal
+		name          string
+		ops           func(s *store.Store, id int64) error
+		wantSkills    []profile.SkillLevel
+		wantOverrides []profile.Override // nil means none
+		wantGoal      *profile.Goal
 	}{
 		{name: "new user is empty",
 			ops:        func(*store.Store, int64) error { return nil },
@@ -70,6 +74,32 @@ func TestProfileRoundTrip(t *testing.T) {
 				return errors.Join(s.SetGoal(ctx, id, roleGoal), s.SetGoal(ctx, id, projectGoal))
 			},
 			wantSkills: []profile.SkillLevel{}, wantGoal: &projectGoal},
+		{name: "gap changes come back sorted by id",
+			ops: func(s *store.Store, id int64) error {
+				return errors.Join(s.SetOverride(ctx, id, removeGit), s.SetOverride(ctx, id, addDocker))
+			},
+			wantSkills: []profile.SkillLevel{}, wantOverrides: []profile.Override{addDocker, removeGit}},
+		{name: "a removal replaces an addition for the same skill",
+			ops: func(s *store.Store, id int64) error {
+				return errors.Join(s.SetOverride(ctx, id, addDocker),
+					s.SetOverride(ctx, id, profile.Override{SkillID: 13, Remove: true}))
+			},
+			wantSkills: []profile.SkillLevel{}, wantOverrides: []profile.Override{{SkillID: 13, Remove: true}}},
+		{name: "undo removes only that gap change",
+			ops: func(s *store.Store, id int64) error {
+				return errors.Join(s.SetOverride(ctx, id, addDocker), s.SetOverride(ctx, id, removeGit),
+					s.DeleteOverride(ctx, id, 13))
+			},
+			wantSkills: []profile.SkillLevel{}, wantOverrides: []profile.Override{removeGit}},
+		{name: "undoing a missing gap change is fine",
+			ops:        func(s *store.Store, id int64) error { return s.DeleteOverride(ctx, id, 13) },
+			wantSkills: []profile.SkillLevel{}},
+		{name: "gap changes survive a goal change",
+			ops: func(s *store.Store, id int64) error {
+				return errors.Join(s.SetGoal(ctx, id, roleGoal), s.SetOverride(ctx, id, addDocker),
+					s.SetGoal(ctx, id, projectGoal))
+			},
+			wantSkills: []profile.SkillLevel{}, wantOverrides: []profile.Override{addDocker}, wantGoal: &projectGoal},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -85,7 +115,11 @@ func TestProfileRoundTrip(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Profile: %v", err)
 			}
-			want := profile.Profile{ID: id, Name: "Ada", Skills: tt.wantSkills, Goal: tt.wantGoal}
+			wantOverrides := tt.wantOverrides
+			if wantOverrides == nil {
+				wantOverrides = []profile.Override{}
+			}
+			want := profile.Profile{ID: id, Name: "Ada", Skills: tt.wantSkills, Overrides: wantOverrides, Goal: tt.wantGoal}
 			if !reflect.DeepEqual(got, want) {
 				t.Errorf("Profile = %+v (goal %+v)\nwant      %+v (goal %+v)", got, got.Goal, want, want.Goal)
 			}
@@ -104,6 +138,8 @@ func TestMissingUser(t *testing.T) {
 		{"SetSkill", func() error { return s.SetSkill(ctx, 42, profile.SkillLevel{SkillID: 52, Level: 1}) }},
 		{"DeleteSkill", func() error { return s.DeleteSkill(ctx, 42, 52) }},
 		{"SetGoal", func() error { return s.SetGoal(ctx, 42, profile.Goal{Kind: profile.GoalStack, SkillID: 52}) }},
+		{"SetOverride", func() error { return s.SetOverride(ctx, 42, profile.Override{SkillID: 13, Level: 3}) }},
+		{"DeleteOverride", func() error { return s.DeleteOverride(ctx, 42, 13) }},
 	}
 	for _, c := range calls {
 		t.Run(c.name, func(t *testing.T) {
@@ -126,6 +162,12 @@ func TestSchemaRejectsBadValues(t *testing.T) {
 	}
 	if err := s.SetGoal(ctx, id, profile.Goal{Kind: "career"}); err == nil {
 		t.Error("SetGoal with kind career: want a CHECK constraint error")
+	}
+	if err := s.SetOverride(ctx, id, profile.Override{SkillID: 13}); err == nil {
+		t.Error("SetOverride adding at level 0: want a CHECK constraint error")
+	}
+	if err := s.SetOverride(ctx, id, profile.Override{SkillID: 13, Remove: true, Level: 3}); err == nil {
+		t.Error("SetOverride removing with a level: want a CHECK constraint error")
 	}
 }
 
