@@ -4,6 +4,8 @@ A Go service that turns a developer's skills and goal into a learning path over
 the Proxify skill graph (`skills.json`, 100 skills). Built for the Proxify
 hackathon "Go beyond your stack" by a developer whose home stack is Python.
 
+**Demo video:** https://www.youtube.com/watch?v=uBvsm1YVVc0
+
 It covers the five capabilities of the challenge:
 
 1. **Skill profile:** skills at levels 1-5 (1 aware … 5 expert), with years of
