@@ -10,6 +10,9 @@ import (
 	"testing"
 )
 
+// cwdLine is a log line whose working folder belongs to user jdoe.
+const cwdLine = `{"cwd":"C:\\Users\\jdoe\\Desktop\\proj"}`
+
 // All names, emails, keys and ids below are made up.
 func TestScrub(t *testing.T) {
 	tests := []struct {
@@ -31,13 +34,42 @@ func TestScrub(t *testing.T) {
 			input: `cd /c/Users/jdoe/Desktop; ls /home/jdoe/src "/Users/jdoe/x"`,
 			want:  `cd ~/Desktop; ls ~/src "~/x"`, wantCounts: Counts{"home": 3}},
 		{name: "Claude Code project folder name",
-			learn:      `C:\Users\jdoe\x`,
+			learn:      cwdLine,
 			input:      `projects\C--Users-jdoe-Desktop-proj\memory`,
 			want:       `projects\C--Users-<user>-Desktop-proj\memory`,
 			wantCounts: Counts{"user": 1}},
-		{name: "names learned from a project folder name alone",
-			input: `C--Users-jdoe-Desktop-proj then jdoe again`,
-			want:  `C--Users-<user>-Desktop-proj then <user> again`, wantCounts: Counts{"user": 2}},
+		// What went wrong on the first real export: names were learned from
+		// any path-like text and replaced inside longer words.
+		{name: "routes and format strings are not home folders",
+			learn: cwdLine,
+			input: `GET /users/{id}/path, "/users/1", Sprintf("/users/%d", id), C:/users/x`,
+			want:  `GET /users/{id}/path, "/users/1", Sprintf("/users/%d", id), C:/users/x`, wantCounts: Counts{}},
+		{name: "template variables in routes are not names",
+			learn: cwdLine,
+			input: `action="/users/{{$p.UserID}}/path" href="/users/{{.UserID}}"`,
+			want:  `action="/users/{{$p.UserID}}/path" href="/users/{{.UserID}}"`, wantCounts: Counts{}},
+		{name: "names in example paths outside cwd are not learned",
+			input: `see C:\Users\NAME\x and /home/user/src; the name and user fields stay`,
+			want:  `see ~\x and ~/src; the name and user fields stay`, wantCounts: Counts{"home": 2}},
+		{name: "a learned name is replaced only as a whole word",
+			learn:      cwdLine,
+			input:      `jdoe, JDoe, "jdoe" and C--Users-jdoe-x; not jdoes, jdoe_x, xjdoe or userID`,
+			want:       `<user>, <user>, "<user>" and C--Users-<user>-x; not jdoes, jdoe_x, xjdoe or userID`,
+			wantCounts: Counts{"user": 4}},
+		{name: "log fields named user keep their name",
+			learn: cwdLine,
+			input: `{"type":"user","message":{"role":"user"},"userType":"external","users":3}`,
+			want:  `{"type":"user","message":{"role":"user"},"userType":"external","users":3}`, wantCounts: Counts{}},
+		{name: "a name written as a character class needs its fragment as -name",
+			extra: []string{"Mario", "ario"},
+			input: `sed -E 's/^([Mm]ario|Mario)$/x/'`,
+			want:  `sed -E 's/^([Mm]<user>|<user>)$/x/'`, wantCounts: Counts{"user": 2}},
+		{name: "a project folder name alone teaches nothing",
+			input: `C--Users-jdoe-Desktop-proj`,
+			want:  `C--Users-jdoe-Desktop-proj`, wantCounts: Counts{}},
+		{name: "a cwd nested in escaped JSON teaches nothing",
+			input: `{"text":"{\"cwd\":\"/home/NAME/x\"} name"}`,
+			want:  `{"text":"{\"cwd\":\"~/x\"} name"}`, wantCounts: Counts{"home": 1}},
 		{name: "emails, but not the Anthropic noreply trailer",
 			input:      `by mario.rossi@example.com and 12345+someone@users.noreply.github.com; Co-Authored-By: Claude <noreply@anthropic.com>`,
 			want:       `by <email> and <email>; Co-Authored-By: Claude <noreply@anthropic.com>`,

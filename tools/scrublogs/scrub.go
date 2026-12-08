@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"regexp"
 	"slices"
 	"strings"
@@ -24,8 +25,8 @@ type rule struct {
 }
 
 // Scrubber removes secrets and personal details from session logs. It is
-// built per run (no package-level state): the user names it finds in home
-// paths are added to the names it removes everywhere.
+// built per run (no package-level state): the user names it finds in the
+// logs' working folders are added to the names it removes everywhere.
 type Scrubber struct {
 	rules     []rule
 	homeRes   []*regexp.Regexp // capture group 1 is the user name
@@ -60,10 +61,11 @@ func NewScrubber(names ...string) *Scrubber {
 		{"id", regexp.MustCompile(`\b(msg|req|toolu|org|acct|user|sess|run|srvtoolu)_[A-Za-z0-9]{10,}\b`), phID},
 	}
 	// Home folders. In JSON a backslash is written twice, so allow 1 or 2.
+	// Case-sensitive: "Users" and "home" as the systems write them, so that
+	// routes such as /users/{id} are not taken for home folders.
 	s.homeRes = []*regexp.Regexp{
-		regexp.MustCompile(`(?i)\b[A-Z]:(?:\\\\|\\|/)Users(?:\\\\|\\|/)([^\\/"'\s:*?<>|]+)`),
-		regexp.MustCompile(`(?i)(?:^|[\s"'=(])/(?:[a-z]/)?(?:Users|home)/([^/"'\s:]+)`),
-		regexp.MustCompile(`(?i)\b[A-Z]--Users-([A-Za-z0-9._]+?)-`), // Claude Code project folder names
+		regexp.MustCompile(`\b[A-Za-z]:(?:\\\\|\\|/)Users(?:\\\\|\\|/)([^\\/"'\s:*?<>|]+)`),
+		regexp.MustCompile(`(?:^|[\s"'=(])/(?:[a-z]/)?(?:Users|home)/([^/"'\s:]+)`),
 	}
 	return s
 }
@@ -84,15 +86,42 @@ func (s *Scrubber) addName(n string) {
 // Counts says how many replacements each kind of rule made.
 type Counts map[string]int
 
-// Learn collects user names from the home paths in text, so that they are
-// removed everywhere, also where they appear outside a path. Call it on every
-// file before scrubbing any of them.
+// Learn collects the user name from the home folder in each log line's
+// top-level "cwd" field, the folder Claude Code ran in, so that it is removed
+// everywhere, also outside a path. Free text is never read: it holds routes
+// (/users/{id}) and example paths (C:\Users\NAME) that are not people. Lines
+// that are not JSON teach nothing. Call it on every file before scrubbing any
+// of them.
 func (s *Scrubber) Learn(text string) {
-	for _, re := range s.homeRes {
-		for _, m := range re.FindAllStringSubmatch(text, -1) {
-			s.addName(m[1])
+	for line := range strings.Lines(text) {
+		var entry struct {
+			Cwd string `json:"cwd"`
+		}
+		if json.Unmarshal([]byte(line), &entry) != nil || entry.Cwd == "" {
+			continue
+		}
+		for _, re := range s.homeRes {
+			if m := re.FindStringSubmatch(entry.Cwd); m != nil {
+				s.addName(m[1])
+			}
 		}
 	}
+}
+
+// wordRe matches n as a whole word in any case: a name inside a longer word
+// ("user" in "users" or "userID") is left alone.
+func wordRe(n string) *regexp.Regexp {
+	isWord := func(b byte) bool {
+		return b == '_' || '0' <= b && b <= '9' || 'a' <= b && b <= 'z' || 'A' <= b && b <= 'Z'
+	}
+	expr := regexp.QuoteMeta(n)
+	if isWord(n[0]) {
+		expr = `\b` + expr
+	}
+	if isWord(n[len(n)-1]) {
+		expr += `\b`
+	}
+	return regexp.MustCompile(`(?i)` + expr)
 }
 
 // Names returns the user names that will be removed.
@@ -118,7 +147,7 @@ func (s *Scrubber) Scrub(text string) (string, Counts) {
 	})
 
 	// Home folders become "~" (the path inside them is kept).
-	for _, re := range s.homeRes[:2] {
+	for _, re := range s.homeRes {
 		text = re.ReplaceAllStringFunc(text, func(m string) string {
 			sub := re.FindStringSubmatchIndex(m)
 			if sub == nil || ignoredName(m[sub[2]:sub[3]]) {
@@ -130,8 +159,7 @@ func (s *Scrubber) Scrub(text string) (string, Counts) {
 	}
 	// Any other mention of a user name (project folders, prose, git output).
 	for _, n := range s.names {
-		re := regexp.MustCompile(`(?i)` + regexp.QuoteMeta(n))
-		text = re.ReplaceAllStringFunc(text, func(string) string {
+		text = wordRe(n).ReplaceAllStringFunc(text, func(string) string {
 			c["user"]++
 			return phUser
 		})

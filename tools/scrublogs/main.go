@@ -1,7 +1,8 @@
 // Command scrublogs removes secrets and personal details from Claude Code
 // session logs before they are committed: API keys and tokens, email
 // addresses, home folders (C:\Users\NAME, /home/NAME, /c/Users/NAME), the
-// user names found in them wherever else they appear, UUIDs and API ids.
+// user name of the folder each log ran in (its "cwd" field) and every -name,
+// as whole words wherever else they appear, UUIDs and API ids.
 //
 //	go run ./tools/scrublogs -out agent-logs [-name EXTRA]... session1.jsonl ...
 //	go run ./tools/scrublogs -check agent-logs/*.jsonl
