@@ -42,6 +42,18 @@ It covers the five capabilities of the challenge:
 
 ## Run it
 
+The fastest way to try it:
+
+```sh
+go run ./cmd/learnpath -seed     # then open http://localhost:8080/users/1
+```
+
+`-seed` creates one demo user when the database has no users: a Python
+developer (Python 4 with 8 years, SQL 3, Git 3, Docker 2) whose goal is the
+backend-go role. On the path page, "Update the path from the gap" builds the
+path, and "Coach me" coaches a step. On a database that already has users,
+`-seed` adds nothing.
+
 ```sh
 go run ./cmd/learnpath                       # http://localhost:8080
 go run ./cmd/learnpath -addr :9000 -db my.db # other port, other database file
@@ -257,3 +269,7 @@ spec is `docs/SPEC.md`.
 - No authentication: anyone who can reach the server can see and change every
   user. It is meant to run locally.
 - Extensions (dry-run preview of a goal change, Markdown export) are not built.
+
+## Extras
+
+- `-seed`: a demo user on an empty database (see "Run it").

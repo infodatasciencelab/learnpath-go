@@ -31,8 +31,8 @@ No more live calls after this point: 8 of the 110 are left unused.
 | 1 | Live eval, agent vs fallback; one prompt revision allowed | done (see log) |
 | 2 | Coach (D17) | done (see log) |
 | 3 | README final | done (see log) |
-| 4a | `-seed` demo user | in progress |
-| 4b | Dry-run preview of a goal change | todo |
+| 4a | `-seed` demo user | done (see log) |
+| 4b | Dry-run preview of a goal change | in progress |
 | 4c | Markdown export of the path | todo |
 | 4d | GitHub Actions versions | todo |
 
@@ -89,6 +89,12 @@ tests used free ports and checked that my own process was still running.
   - new: how to show the fallback with `LLM_MODE=fail` (checked against the binary: both notes read `model call failed: forced failure (LLM_MODE=fail)`);
   - the coach route, the coach button, coaching storage, both eval runs with a link to `docs/eval/`, and updated known limits.
   - The curl session was rerun against my own server on a free port: all 2xx.
+  - Commit `f4732a1`.
+- **4a `-seed` done:**
+  - `seed` in `main` creates "Demo: Python developer" (Python 4 with 8 years, SQL 3 with 5, Git 3 with 6, Docker 2 with 2) with the backend-go role goal, only when there are no users; skills are looked up by name;
+  - 3 standalone test cases;
+  - checked against the binary twice on a fresh database: the first start seeds, the second adds nothing;
+  - README "Run it" and "Extras"; the work log's "Extensions built" row.
 
 ---
 

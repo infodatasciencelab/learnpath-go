@@ -18,6 +18,8 @@ import (
 	"github.com/infodatasciencelab/learnpath-go/internal/agent"
 	"github.com/infodatasciencelab/learnpath-go/internal/coach"
 	"github.com/infodatasciencelab/learnpath-go/internal/llm"
+	"github.com/infodatasciencelab/learnpath-go/internal/profile"
+	"github.com/infodatasciencelab/learnpath-go/internal/skills"
 	"github.com/infodatasciencelab/learnpath-go/internal/store"
 	"github.com/infodatasciencelab/learnpath-go/internal/web"
 )
@@ -25,13 +27,14 @@ import (
 func main() {
 	addr := flag.String("addr", "localhost:8080", "address to listen on")
 	dbPath := flag.String("db", "learnpath.db", "SQLite database file")
+	seedDemo := flag.Bool("seed", false, "create a demo user (a Python developer aiming at the backend-go role) if the database has no users")
 	flag.Parse()
 
 	logger := slog.New(slog.NewTextHandler(os.Stderr, nil))
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 
-	if err := run(ctx, logger, *addr, *dbPath); err != nil {
+	if err := run(ctx, logger, *addr, *dbPath, *seedDemo); err != nil {
 		logger.Error("server stopped", "err", err)
 		os.Exit(1)
 	}
@@ -85,7 +88,52 @@ func advisorFromEnv(logger *slog.Logger) (llm.Advisor, string, error) {
 	}
 }
 
-func run(ctx context.Context, logger *slog.Logger, addr, dbPath string) error {
+// The demo user that -seed creates: a Python developer whose goal is the
+// backend-go role, the persona the app was built for.
+const (
+	demoName = "Demo: Python developer"
+	demoRole = "backend-go"
+)
+
+type demoSkill struct {
+	name         string
+	level, years int
+}
+
+func demoSkills() []demoSkill {
+	return []demoSkill{{"Python", 4, 8}, {"SQL", 3, 5}, {"Git", 3, 6}, {"Docker", 2, 2}}
+}
+
+// seed creates the demo user if the store has no users yet. It reports the new
+// user's id, or 0 when the store already had users.
+func seed(ctx context.Context, st *store.Store, g *skills.Graph) (int64, error) {
+	users, err := st.ListUsers(ctx)
+	if err != nil {
+		return 0, err
+	}
+	if len(users) > 0 {
+		return 0, nil
+	}
+	id, err := st.CreateUser(ctx, demoName)
+	if err != nil {
+		return 0, err
+	}
+	for _, s := range demoSkills() {
+		sk, ok := g.Lookup(s.name)
+		if !ok {
+			return 0, fmt.Errorf("seed: skill %q is not in the graph", s.name)
+		}
+		if err := st.SetSkill(ctx, id, profile.SkillLevel{SkillID: sk.ID, Level: s.level, Years: s.years}); err != nil {
+			return 0, fmt.Errorf("seed: %w", err)
+		}
+	}
+	if err := st.SetGoal(ctx, id, profile.Goal{Kind: profile.GoalRole, RoleID: demoRole}); err != nil {
+		return 0, fmt.Errorf("seed: %w", err)
+	}
+	return id, nil
+}
+
+func run(ctx context.Context, logger *slog.Logger, addr, dbPath string, seedDemo bool) error {
 	d, err := learnpath.Load()
 	if err != nil {
 		return err
@@ -95,6 +143,18 @@ func run(ctx context.Context, logger *slog.Logger, addr, dbPath string) error {
 		return err
 	}
 	defer st.Close()
+
+	if seedDemo {
+		id, err := seed(ctx, st, d.Graph)
+		if err != nil {
+			return err
+		}
+		if id != 0 {
+			logger.Info("seeded the demo user", "user", id, "open", fmt.Sprintf("/users/%d", id))
+		} else {
+			logger.Info("-seed: the database already has users; nothing added")
+		}
+	}
 
 	adv, mode, err := advisorFromEnv(logger)
 	if err != nil {

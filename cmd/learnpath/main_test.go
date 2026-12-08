@@ -1,6 +1,72 @@
 package main
 
-import "testing"
+import (
+	"context"
+	"reflect"
+	"testing"
+
+	learnpath "github.com/infodatasciencelab/learnpath-go"
+	"github.com/infodatasciencelab/learnpath-go/internal/profile"
+	"github.com/infodatasciencelab/learnpath-go/internal/store"
+)
+
+// Each case opens a fresh in-memory store, runs its own setup, then seeds.
+func TestSeed(t *testing.T) {
+	ctx := context.Background()
+	d, err := learnpath.Load()
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	wantSkills := []profile.SkillLevel{ // sorted by skill id: Docker, Python, SQL, Git
+		{SkillID: 13, Level: 2, Years: 2}, {SkillID: 75, Level: 4, Years: 8},
+		{SkillID: 92, Level: 3, Years: 5}, {SkillID: 233, Level: 3, Years: 6},
+	}
+	tests := []struct {
+		name      string
+		setup     func(st *store.Store) error
+		wantID    int64
+		wantUsers int
+	}{
+		{name: "an empty database gets the demo user", setup: func(*store.Store) error { return nil }, wantID: 1, wantUsers: 1},
+		{name: "seeding twice adds nothing", setup: func(st *store.Store) error { _, err := seed(ctx, st, d.Graph); return err },
+			wantID: 0, wantUsers: 1},
+		{name: "a database with users is left alone", setup: func(st *store.Store) error { _, err := st.CreateUser(ctx, "Ada"); return err },
+			wantID: 0, wantUsers: 1},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			st, err := store.Open(ctx, ":memory:")
+			if err != nil {
+				t.Fatalf("Open: %v", err)
+			}
+			defer st.Close()
+			if err := tt.setup(st); err != nil {
+				t.Fatalf("setup: %v", err)
+			}
+			id, err := seed(ctx, st, d.Graph)
+			if err != nil || id != tt.wantID {
+				t.Fatalf("seed = %d, %v; want %d, nil", id, err, tt.wantID)
+			}
+			users, err := st.ListUsers(ctx)
+			if err != nil || len(users) != tt.wantUsers {
+				t.Fatalf("ListUsers = %v, %v; want %d users", users, err, tt.wantUsers)
+			}
+			if id == 0 {
+				return
+			}
+			p, err := st.Profile(ctx, id)
+			if err != nil {
+				t.Fatalf("Profile: %v", err)
+			}
+			if p.Name != demoName || !reflect.DeepEqual(p.Skills, wantSkills) {
+				t.Errorf("profile = %q %+v, want %q %+v", p.Name, p.Skills, demoName, wantSkills)
+			}
+			if p.Goal == nil || p.Goal.Kind != profile.GoalRole || p.Goal.RoleID != "backend-go" {
+				t.Errorf("goal = %+v, want role backend-go", p.Goal)
+			}
+		})
+	}
+}
 
 func TestResolveMode(t *testing.T) {
 	tests := []struct {
