@@ -40,11 +40,13 @@ type Pick struct {
 }
 
 // Result is the answer: the picks (sorted by skill id), who gave them, and,
-// for the fallback, why the model's answer was not used.
+// for the fallback, why the model's answer was not used. Turns counts the
+// model calls made, including ones before a fallback (0 when the model is off).
 type Result struct {
 	Source string
 	Picks  []Pick
 	Note   string
+	Turns  int
 }
 
 // Agent picks skills for a project. A nil Advisor means the model is off.
@@ -104,11 +106,13 @@ func (a *Agent) Pick(ctx context.Context, project string) Result {
 	if a.adv == nil {
 		return a.fallback(project, "the model is off (LLM_MODE=off)")
 	}
-	picks, err := a.runLoop(ctx, project)
+	picks, turns, err := a.runLoop(ctx, project)
 	if err != nil {
-		return a.fallback(project, err.Error())
+		res := a.fallback(project, err.Error())
+		res.Turns = turns
+		return res
 	}
-	return Result{Source: SourceLLM, Picks: picks}
+	return Result{Source: SourceLLM, Picks: picks, Turns: turns}
 }
 
 // fallback answers with the keyword search over the project text; note says
@@ -117,8 +121,9 @@ func (a *Agent) fallback(project, note string) Result {
 	return Result{Source: SourceFallback, Picks: Keywords(a.graph, project), Note: note}
 }
 
-// runLoop runs the tool loop until a valid submission. Errors mean "fall back".
-func (a *Agent) runLoop(ctx context.Context, project string) ([]Pick, error) {
+// runLoop runs the tool loop until a valid submission and returns the picks
+// and the number of model calls made. Errors mean "fall back".
+func (a *Agent) runLoop(ctx context.Context, project string) ([]Pick, int, error) {
 	req := llm.Request{
 		System:    systemPrompt,
 		Tools:     tools(),
@@ -128,14 +133,14 @@ func (a *Agent) runLoop(ctx context.Context, project string) ([]Pick, error) {
 		}}},
 	}
 	rejected := false // a submission was already sent back with errors once
-	for turn := 0; turn < MaxTurns; turn++ {
+	for turn := 1; turn <= MaxTurns; turn++ {
 		resp, err := a.adv.Complete(ctx, req)
 		if err != nil {
-			return nil, err
+			return nil, turn, err
 		}
 		req.Messages = append(req.Messages, llm.Message{Role: llm.RoleAssistant, Content: resp.Content})
 		if resp.StopReason != llm.StopToolUse {
-			return nil, fmt.Errorf("the model stopped without submitting skills")
+			return nil, turn, fmt.Errorf("the model stopped without submitting skills")
 		}
 
 		var results []llm.Block
@@ -146,10 +151,10 @@ func (a *Agent) runLoop(ctx context.Context, project string) ([]Pick, error) {
 			if b.Name == "submit_skills" {
 				picks, problems := a.checkSubmission(b.Input)
 				if len(problems) == 0 {
-					return picks, nil
+					return picks, turn, nil
 				}
 				if rejected {
-					return nil, fmt.Errorf("the submission was invalid twice: %s", strings.Join(problems, "; "))
+					return nil, turn, fmt.Errorf("the submission was invalid twice: %s", strings.Join(problems, "; "))
 				}
 				rejected = true
 				results = append(results, llm.Block{Type: llm.BlockToolResult, ToolUseID: b.ID, IsError: true,
@@ -164,11 +169,11 @@ func (a *Agent) runLoop(ctx context.Context, project string) ([]Pick, error) {
 			results = append(results, res)
 		}
 		if len(results) == 0 {
-			return nil, fmt.Errorf("the model asked for tools but sent no tool call")
+			return nil, turn, fmt.Errorf("the model asked for tools but sent no tool call")
 		}
 		req.Messages = append(req.Messages, llm.Message{Role: llm.RoleUser, Content: results})
 	}
-	return nil, fmt.Errorf("no valid submission after %d turns", MaxTurns)
+	return nil, MaxTurns, fmt.Errorf("no valid submission after %d turns", MaxTurns)
 }
 
 // decodeStrict decodes JSON input into v, rejecting unknown fields.

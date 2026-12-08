@@ -75,10 +75,10 @@ func (s *Server) runPick(ctx context.Context, id int64) (pickResultJSON, error) 
 	}
 	ctx, cancel := context.WithTimeout(ctx, pickTimeout)
 	defer cancel()
+	start := time.Now()
 	res := s.picker.Pick(ctx, p.Goal.Project)
-	if res.Note != "" {
-		s.logger.Info("agent fell back", "user", id, "note", res.Note)
-	}
+	s.logger.Info("agent run", "user", id, "source", res.Source, "picks", len(res.Picks),
+		"turns", res.Turns, "elapsed", time.Since(start).Round(time.Millisecond), "note", res.Note)
 
 	picks := make([]profile.GoalSkill, 0, len(res.Picks))
 	for _, pk := range res.Picks {

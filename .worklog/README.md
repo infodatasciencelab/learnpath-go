@@ -178,7 +178,7 @@ Copy the block below once per decision.
 - **Commits:** added in the next commit
 - **Looking back:**
 
-### D12. Path API and merge details (taken unattended, to be confirmed)
+### D12. Path API and merge details (taken unattended, confirmed on day 5)
 
 - **When:** day 4, night run
 - **Area:** API design, domain model
@@ -186,11 +186,11 @@ Copy the block below once per decision.
 - **Options considered:** rebuild the path automatically on every goal or skill change, or with an explicit POST; for a done step whose skill a new goal needs at a higher level: reopen it, add a second step, or keep it done and report it.
 - **Choice:** `GET /api/users/{id}/path` shows the saved path and never rebuilds it. `POST /api/users/{id}/path` merges the current gap into it and returns a summary of the changes (`added`, `obsoleted`, `kept`, `kept_done`, `done_still_missing`). `POST /api/users/{id}/path/steps/{skillID}/done` marks a step done and raises the profile level to the step's target, in one transaction; it never lowers a higher level, repeating it changes nothing, and an obsolete step gives 409. A done step always stays done; if a new goal needs that skill at a higher level, the summary lists it under `done_still_missing`, and the gap still shows it. An obsolete step needed again is added back as todo. Path order uses Kahn's algorithm, picking the largest missing level first, then the lowest id, among the steps whose ancestors are already placed.
 - **Why:** an explicit rebuild keeps the existing routes unchanged and makes the merge summary visible, which is what the progress check has to show. Keeping a done step done follows the rule in `CLAUDE.md` to the letter; reopening it would change it. Trade-off: after a goal change the path is stale until it is rebuilt, and a skill needed at a higher level after being done is not yet a step in the path.
-- **Agent's role:** taken unattended by the agent, following the recommended option; to be confirmed.
+- **Agent's role:** taken unattended by the agent, following the recommended option. I reviewed and confirmed it on day 5.
 - **Commits:** `b162df8`
 - **Looking back:**
 
-### D13. Pages: forms with POST-redirect-GET over the same views as the API (taken unattended, to be confirmed)
+### D13. Pages: forms with POST-redirect-GET over the same views as the API (taken unattended, confirmed on day 5)
 
 - **When:** day 4, night run
 - **Area:** UI, API design
@@ -198,7 +198,7 @@ Copy the block below once per decision.
 - **Options considered:** pages that call the JSON API from JavaScript; server-rendered forms that redirect after each POST; server-rendered forms that render the result directly.
 - **Choice:** server-rendered pages under `/users/{id}` (profile), `/users/{id}/gap` and `/users/{id}/path`, plus a home page at `/` that lists users and creates one. Each change is a form POST that redirects (303) back to its page. The one exception is "Update the path", which renders the path page directly so it can show the summary of changes. Pages render the same view structs the JSON API returns. Templates are embedded and parsed once in `web.New`, which now returns an error. A page is rendered into a buffer first, so a template error becomes a clean 500. Skills are picked from a select box sorted by name.
 - **Why:** no JavaScript means no toolchain, in line with `CLAUDE.md`. Redirecting after POST means a refresh never repeats a change. Sharing the views keeps pages and API from drifting apart. Trade-off: no inline validation; an invalid form shows an error page, and the browser's back button returns to the form.
-- **Agent's role:** taken unattended by the agent, following the recommended option; to be confirmed.
+- **Agent's role:** taken unattended by the agent, following the recommended option. I reviewed it, tried the pages and confirmed it on day 5.
 - **Commits:** `26d3dd3`
 - **Looking back:**
 
@@ -212,19 +212,19 @@ Copy the block below once per decision.
   - **Layering.** `internal/llm` holds a provider-neutral `Advisor` interface and a `Guard`. The Guard sets a per-call deadline, checks the stop reason first (refusal, max_tokens, anything unknown) and then every block: types, ids, valid JSON input, size limits. Then come the live adapter over the official SDK (v1.84.0, `claude-haiku-5-5`, one SDK retry, default `tool_choice`, no prefill), `Failing` for `LLM_MODE=fail`, and a scripted fake in `llmtest`.
   - **The agent.** `internal/agent` runs at most 8 turns with `search_skills`, `skill_details` and `submit_skills`. A submission needs 1-12 existing, distinct skills, each with a level from 1 to 5 and a reason of 1-200 characters; unknown fields are rejected. An invalid submission is sent back once with every problem listed; a second invalid one falls back. The fallback matches whole words of skill names plus a short list of spelling variants and abbreviations (`go`, `postgres`, `k8s`…), never concepts, at level 3.
   - **Storage and routes.** Picks are stored per user in `goal_picks`, with their source, and cleared when the goal changes. A project goal's gap uses them. `POST /api/users/{id}/goal/skills` (and a button on the profile page) runs the agent, with a 90-second cap on the whole run.
-  - **Configuration.** `LLM_MODE` defaults to `off`. `live` without a key logs a warning and uses the fallback. An unknown value stops the server.
+  - **Configuration.** `LLM_MODE` unset means `live` when `ANTHROPIC_API_KEY` is set and `off` when it is not (changed on day 5, see below). `live` without a key logs a warning and uses the fallback. An unknown value stops the server.
   - **Eval.** It scores recall and precision per case and averaged over explicit, implied and all cases. The fallback eval runs in CI. The live eval is a test that skips unless `LLM_MODE=live` and `EVAL_LIVE=1`.
 - **Why:**
   - Storing the picks makes the gap, the path and the pages deterministic between model calls; a GET never calls the model.
-  - Defaulting to off means nobody spends API credit by accident, and CI and the judges get the fallback unless they opt in.
+  - Defaulting to live only when a key is set: a judge who sets the key expects the agent to work, and without a key nothing can be spent. CI sets `LLM_MODE=off` and has no key. The night run had chosen off by default; I changed it on day 5 for this reason.
   - Spelling-only aliases keep the fallback honest. It scores 0.97 recall and 0.97 precision on the explicit cases, and 0.00 on the implied ones, which is the gap the agent is meant to close.
   - The adapter is tested against a local HTTP server that plays the API, so the request shape and response mapping are checked without a key.
   - Trade-off: the agent is not done until it has run live. The prompt and the limits are untested against the real model.
-- **Agent's role:** taken unattended by the agent, within the design I set; to be confirmed when I test it live.
+- **Agent's role:** taken unattended by the agent, within the design I set. On day 5 I reviewed it and changed the `LLM_MODE` default; the rest is to be confirmed when I test it live.
 - **Commits:** `d0f1d43`
 - **Looking back:**
 
-### D15. Scrub session logs with a tested Go tool (details taken unattended, to be confirmed)
+### D15. Scrub session logs with a tested Go tool (details taken unattended, confirmed on day 5)
 
 - **When:** day 4, night run
 - **Area:** tooling, privacy
@@ -239,7 +239,7 @@ Copy the block below once per decision.
 
   Outputs are renamed `session-01.jsonl`…, because session file names are UUIDs. `-check` re-scans and exits 1 if anything is still found.
 - **Why:** learning names from the paths means no real name has to be typed into the repo or a command line, and nothing is missed because someone forgot a spelling. The tests use only made-up names, emails and keys, and check that a scrubbed JSONL line is still valid JSON. Trade-off: the tool over-scrubs (any occurrence of a learned name, in any case), which is the safe side for a log.
-- **Agent's role:** taken unattended by the agent, within the scope I set; to be confirmed. The tool was not run on the real logs tonight, because they live outside the repo.
+- **Agent's role:** taken unattended by the agent, within the scope I set. I reviewed and confirmed it on day 5. The tool was not run on the real logs tonight, because they live outside the repo.
 - **Commits:** `8366b45`
 - **Looking back:**
 

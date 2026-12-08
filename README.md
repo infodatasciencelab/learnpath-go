@@ -52,11 +52,14 @@ created on first start.
 
 | `LLM_MODE` | What the agent does |
 |---|---|
-| `off` (default) | No model: the keyword fallback answers, with the note "the model is off". |
+| unset (default) | `live` if `ANTHROPIC_API_KEY` is set, `off` if not. |
 | `live` | Calls Claude Haiku 5.5. Needs `ANTHROPIC_API_KEY`; without it the server warns and uses the fallback. |
+| `off` | No model, even with a key: the keyword fallback answers, with the note "the model is off". |
 | `fail` | Every model call fails, so the fallback can be shown on purpose. |
 
-Any other value stops the server at startup.
+So setting the key is enough to use the agent. Any other value stops the
+server at startup. The startup log line shows the mode in use (`llm_mode=`);
+the key itself is never logged.
 
 ### What works without an API key
 
@@ -74,6 +77,44 @@ Open `http://localhost:8080`, create a user, then use the links at the top:
   manual); remove a skill, add one, undo a manual change.
 - **Path** (`/users/{id}/path`): "Update the path from the gap", progress, next
   step, "Mark done".
+
+## Where the data lives and how to extend it
+
+All three data files are embedded in the binary (`data.go`), so a change needs
+a rebuild. They are validated at startup, and the server refuses to start on
+any error.
+
+- **Skills:** `skills.json` (the starter's file, never edited by this repo):
+  id, name, parent. Ids must be positive and unique, names unique ignoring
+  case, every parent must exist, and no parent chain may loop.
+- **Roles:** `data/roles.json`. Each role has a slug and a list of skill ids,
+  each with a minimum level. A role goal requires exactly those.
+- **Stack goal:** no file. The chosen skill at level 3 (working).
+- **Project goal:** the agent's picks (or the fallback's), stored per user in
+  the database and cleared when the goal changes.
+- **Ancestors:** taken from `parent_id` at the moment the gap is computed.
+  Every ancestor of a required skill is required at level 2, unless the user
+  removed that skill or the skill it leads to.
+- **Eval cases:** `data/eval_cases.json`, referring to skills by name.
+
+**Adding a skill** to `skills.json` with a new id just works after a rebuild.
+It shows up in the skill lists, in the agent's search and in the keyword
+fallback. Adding it to a role is one line in `roles.json`.
+
+**Removing a skill** from `skills.json`:
+
+- If a role or an eval case still names it, or another skill has it as parent,
+  the server does not start and the error names the file and the skill. Fix
+  those first.
+- If only the database still refers to it (a profile skill, a stack goal,
+  project picks, a manual change or a path step), the server starts, but those
+  rows are orphaned. They show with an empty name. The removed skill no longer
+  brings in its ancestors, so the ancestor steps it needed become obsolete when
+  the path is rebuilt. Its rows cannot be deleted, undone or marked done: those
+  routes check the skill id against the graph and answer 404. Changing the goal
+  clears a stack goal or the picks; nothing clears the rest.
+- Reusing a removed id for a different skill silently attaches the old rows to
+  the new skill.
 
 ## API
 

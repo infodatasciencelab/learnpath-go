@@ -38,26 +38,48 @@ func main() {
 // llmTimeout is the deadline of one model call (the SDK retries once more).
 const llmTimeout = 20 * time.Second
 
-// advisorFromEnv selects the model from LLM_MODE: "live" (the Anthropic API,
-// needs ANTHROPIC_API_KEY), "fail" (every call fails, to show the fallback)
-// or "off" (no model; the default). A nil Advisor means off. The key is only
-// checked for presence, never logged.
+// resolveMode turns LLM_MODE (env) and whether an API key is set into the mode
+// the server runs in: "live" (the Anthropic API), "off" (no model) or "fail"
+// (every call fails, to show the fallback). Unset means live when a key is
+// set and off otherwise, so a judge who sets the key gets the agent. A
+// non-empty warning means the mode asked for could not be used.
+func resolveMode(env string, hasKey bool) (mode, warning string, err error) {
+	switch env {
+	case "":
+		if hasKey {
+			return "live", "", nil
+		}
+		return "off", "", nil
+	case "off", "fail":
+		return env, "", nil
+	case "live":
+		if !hasKey {
+			return "off", "LLM_MODE=live but ANTHROPIC_API_KEY is not set; the agent uses the keyword fallback", nil
+		}
+		return "live", "", nil
+	default:
+		return "", "", fmt.Errorf("LLM_MODE=%q: want live, off or fail, or leave it unset", env)
+	}
+}
+
+// advisorFromEnv builds the Advisor for the mode resolveMode picks. A nil
+// Advisor means off. The key is only checked for presence, never logged.
 func advisorFromEnv(logger *slog.Logger) (llm.Advisor, string, error) {
-	mode := os.Getenv("LLM_MODE")
+	key := os.Getenv("ANTHROPIC_API_KEY")
+	mode, warning, err := resolveMode(os.Getenv("LLM_MODE"), key != "")
+	if err != nil {
+		return nil, "", err
+	}
+	if warning != "" {
+		logger.Warn(warning)
+	}
 	switch mode {
-	case "", "off":
-		return nil, "off", nil
+	case "live":
+		return llm.NewGuard(llm.NewAnthropic(key), llmTimeout), mode, nil
 	case "fail":
 		return llm.NewGuard(llm.Failing{}, llmTimeout), mode, nil
-	case "live":
-		key := os.Getenv("ANTHROPIC_API_KEY")
-		if key == "" {
-			logger.Warn("LLM_MODE=live but ANTHROPIC_API_KEY is not set; the agent uses the keyword fallback")
-			return nil, "off (no API key)", nil
-		}
-		return llm.NewGuard(llm.NewAnthropic(key), llmTimeout), mode, nil
 	default:
-		return nil, "", fmt.Errorf("LLM_MODE=%q: want live, off or fail", mode)
+		return nil, mode, nil
 	}
 }
 

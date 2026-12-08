@@ -137,7 +137,7 @@ func TestPick(t *testing.T) {
 			steps:      []llmtest.Step{search, search, search, search, search, search, search, search, submit("t9", valid)},
 			wantSource: agent.SourceFallback, wantNames: fallbackNames, wantNote: "no valid submission after 8 turns", wantCalls: 8},
 		{name: "LLM_MODE=fail falls back", advisor: func() llm.Advisor { return llm.Failing{} },
-			wantSource: agent.SourceFallback, wantNames: fallbackNames, wantNote: "LLM_MODE=fail"},
+			wantSource: agent.SourceFallback, wantNames: fallbackNames, wantNote: "LLM_MODE=fail", wantCalls: 1},
 		{name: "the model is off", advisor: func() llm.Advisor { return nil },
 			wantSource: agent.SourceFallback, wantNames: fallbackNames, wantNote: "LLM_MODE=off"},
 	}
@@ -164,11 +164,17 @@ func TestPick(t *testing.T) {
 				t.Errorf("Note = %q, want it to contain %q", res.Note, tt.wantNote)
 			}
 			if tt.advisor != nil {
+				if res.Turns != tt.wantCalls {
+					t.Errorf("Turns = %d, want %d", res.Turns, tt.wantCalls)
+				}
 				return
 			}
 			reqs := script.Requests()
 			if len(reqs) != tt.wantCalls {
 				t.Fatalf("model calls = %d, want %d", len(reqs), tt.wantCalls)
+			}
+			if res.Turns != tt.wantCalls {
+				t.Errorf("Turns = %d, want %d", res.Turns, tt.wantCalls)
 			}
 			first := reqs[0]
 			if first.System == "" || len(first.Tools) != 3 || !strings.Contains(first.Messages[0].Content[0].Text, project) {

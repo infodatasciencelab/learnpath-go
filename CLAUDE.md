@@ -117,6 +117,7 @@ depend on hand-typed line numbers, and can't be reviewed as a diff.
   every field including length limits, deterministic fallback on any failure.
   Responses carry `source: "llm"` or `"fallback"`.
 - `LLM_MODE=live|off|fail` selects the real client, no LLM, or forced failure.
+  Unset means live when `ANTHROPIC_API_KEY` is set, off when it is not.
 - The agent's tools are read-only (`search_skills`, `skill_details`,
   `submit_skills`); the server validates the submission and returns errors to
   the model once.
