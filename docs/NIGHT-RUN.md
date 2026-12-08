@@ -1,3 +1,55 @@
+# Unattended runs
+
+# Day 5 run
+
+About two hours, unattended, on `night-run` (from `cb6ab9a`). Same rules as
+the night run. Live API calls allowed, hard budget **110 model calls**.
+
+## Summary
+
+(written when the run ends)
+
+## Live API calls (budget 110)
+
+Every HTTP request to the API counts, retries included. The eval counts them
+with an SDK middleware that refuses to send past its cap.
+
+| Step | Calls | Total |
+|---|---|---|
+| Live eval run 1 (original prompt, cap 55) | 46 | 46 |
+| Live eval run 2 (revised prompt, cap 50) | 50 | 96 |
+
+## Scope and status
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Live eval, agent vs fallback; one prompt revision allowed | done (see log) |
+| 2 | Coach (D17) | in progress |
+| 3 | README final | todo |
+| 4a | `-seed` demo user | todo |
+| 4b | Dry-run preview of a goal change | todo |
+| 4c | Markdown export of the path | todo |
+| 4d | GitHub Actions versions | todo |
+
+## Decisions taken unattended (to be confirmed)
+
+- **Prompt revision, and keeping it.** I revised the prompt because its only example of an implied skill ("run in containers" implies Docker) leaked part of one implied eval case, and the smoke test had shown the agent naming an unnamed stack. The revised prompt scored lower precision (0.90 vs 1.00), with the same recall. I kept it anyway, because it is the prompt without the leak and the README must report the prompt the code ships with. Both runs are reported in `docs/eval/`. The other way: revert to the original prompt, which would be a second prompt change, and then fix the leak by changing its example.
+
+## Parked
+
+(none yet)
+
+## Log
+
+- **Live eval done:**
+  - `TestLiveEval` now reports the agent next to the fallback, with source, turns and time per case, every pick with its level (from run 2 on), and the API calls used. An SDK middleware counts every request, retries included, and refuses to send past `EVAL_MAX_CALLS`. The report goes to `EVAL_REPORT`.
+  - Run 1, original prompt: 1.00 recall / 1.00 precision on explicit, implied and all; 46 calls.
+  - Run 2, revised prompt: explicit 0.97 / 0.94, implied 1.00 / 0.82, all 0.98 / 0.90; 50 calls, which was exactly its cap (no case was cut off).
+  - The fallback: explicit 0.97 / 0.97, implied 0.00 / 0.00.
+  - The summary and caveats are in `docs/eval/README.md`.
+
+---
+
 # Night run — day 4 to day 5
 
 ## Summary (read this first)

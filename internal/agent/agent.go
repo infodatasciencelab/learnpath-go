@@ -65,7 +65,7 @@ const systemPrompt = `You map a software project description to the skills a dev
 
 Use search_skills to find skills (search by technology names and by concepts), and skill_details to check a skill and its parent. Then call submit_skills exactly once with 1 to 12 skills.
 
-Include skills the description implies without naming them (for example, apps that "run in containers" imply Docker). Only submit skill ids that the tools returned. For each skill give the level needed: 1 aware, 2 basic, 3 working, 4 advanced, 5 expert. Give a reason of one short sentence (under 200 characters). Do not ask questions; the user cannot answer.`
+Include skills the description implies without naming them: think about what the project must do (for example, "users upload photos" implies file storage). Name a specific language, framework or vendor only when the description names it or when it is the de facto standard for what is described; otherwise prefer the general skill. Only submit skill ids that the tools returned. For each skill give the level needed: 1 aware, 2 basic, 3 working, 4 advanced, 5 expert. Give a reason of one short sentence (under 200 characters). Do not ask questions; the user cannot answer.`
 
 func tools() []llm.Tool {
 	return []llm.Tool{
