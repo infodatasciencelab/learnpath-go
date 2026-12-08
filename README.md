@@ -1,9 +1,5 @@
 # learnpath-go
 
-> **Draft** written during the unattended night run (see `docs/NIGHT-RUN.md`).
-> To be reviewed. The live agent has passed a two-project smoke test; the
-> live eval has not been run yet.
-
 A Go service that turns a developer's skills and goal into a learning path over
 the Proxify skill graph (`skills.json`, 100 skills). Built for the Proxify
 hackathon "Go beyond your stack" by a developer whose home stack is Python.
@@ -23,11 +19,16 @@ It covers the five capabilities of the challenge:
    the next step. After a goal change, rebuilding the path merges it: done
    steps stay done, steps no longer needed become obsolete, new ones are
    added, and a summary says what changed.
-5. **Agent feature:** for a project goal, an agent (Claude Haiku 5.5 with three
-   read-only tools over the graph) picks the skills the project needs, each
-   with a level and a reason. If the model is off, fails, refuses or answers
-   badly, a keyword search answers instead, and every answer says which one
-   gave it (`source: "llm"` or `"fallback"`).
+5. **Agent feature,** with Claude Haiku 5.5:
+   - **Skill picker:** for a project goal, an agent with three read-only tools
+     over the graph picks the skills the project needs, each with a level and
+     a reason. If the model is off, fails, refuses or answers badly, a keyword
+     search answers instead.
+   - **Coach:** for a step still to do, an analogy to the skill you know best,
+     exactly two pitfalls and a first exercise. If the model fails, a fixed
+     text answers instead.
+
+   Every answer says which one gave it (`source: "llm"` or `"fallback"`).
 
 ## Stack
 
@@ -51,7 +52,7 @@ created on first start.
 
 ### The model: `LLM_MODE`
 
-| `LLM_MODE` | What the agent does |
+| `LLM_MODE` | What the skill picker and the coach do |
 |---|---|
 | unset (default) | `live` if `ANTHROPIC_API_KEY` is set, `off` if not. |
 | `live` | Calls Claude Haiku 5.5. Needs `ANTHROPIC_API_KEY`; without it the server warns and uses the fallback. |
@@ -65,8 +66,20 @@ the key itself is never logged.
 ### What works without an API key
 
 Everything: profile, gap, path, progress and the pages work without a model.
-The agent answers with the keyword fallback, which finds the skills a project
-description names (see the eval below for what it misses).
+The skill picker answers with the keyword fallback, which finds the skills a
+project description names (see the eval below for what it misses), and the
+coach with a fixed text built from the step and your strongest skill.
+
+### Show the fallback on purpose
+
+```sh
+LLM_MODE=fail go run ./cmd/learnpath
+```
+
+Every model call fails, even with a key set. "Pick skills with the agent" then
+answers with `source: "fallback"` and the note `model call failed: forced
+failure (LLM_MODE=fail)`, and "Coach me" shows the fixed text with "Coaching
+source: fallback". With `LLM_MODE=off` the note says the model is off.
 
 ## Pages
 
@@ -77,7 +90,8 @@ Open `http://localhost:8080`, create a user, then use the links at the top:
 - **Gap** (`/users/{id}/gap`): missing skills and why (goal, ancestor or
   manual); remove a skill, add one, undo a manual change.
 - **Path** (`/users/{id}/path`): "Update the path from the gap", progress, next
-  step, "Mark done".
+  step, "Mark done", and "Coach me" on each step still to do; the coaching
+  shows under its step with its source.
 
 ## Where the data lives and how to extend it
 
@@ -96,6 +110,8 @@ any error.
 - **Ancestors:** taken from `parent_id` at the moment the gap is computed.
   Every ancestor of a required skill is required at level 2, unless the user
   removed that skill or the skill it leads to.
+- **Coaching:** stored per user and step in the database, with the target
+  level it was written for; the path shows it only while that target holds.
 - **Eval cases:** `data/eval_cases.json`, referring to skills by name.
 
 **Adding a skill** to `skills.json` with a new id just works after a rebuild.
@@ -137,6 +153,7 @@ call the model.
 | `GET /api/users/{id}/path` | | The saved path, in order, with the next step. |
 | `POST /api/users/{id}/path` | | Rebuild the path from the gap (merge) and summarise the changes. |
 | `POST /api/users/{id}/path/steps/{skillID}/done` | | Complete a step; your level rises to its target. |
+| `POST /api/users/{id}/path/steps/{skillID}/coach` | | Coach a step still to do (409 otherwise): analogy, two pitfalls, first exercise, source. Stored; `GET .../path` shows it. |
 
 Roles: `backend-go`, `fullstack-ts`, `cloud-devops`, `ai-engineer`
 (`data/roles.json`).
@@ -150,7 +167,8 @@ curl -s -X PUT  $B/api/users/1/skills/75 -d '{"level":4,"years":8}'   # Python
 curl -s -X PUT  $B/api/users/1/goal -d '{"kind":"role","role_id":"backend-go"}'
 curl -s $B/api/users/1/gap
 curl -s -X POST $B/api/users/1/path
-curl -s -X POST $B/api/users/1/path/steps/52/done                    # Golang
+curl -s -X POST $B/api/users/1/path/steps/52/coach                   # Golang
+curl -s -X POST $B/api/users/1/path/steps/52/done
 ```
 
 ## Eval
@@ -162,18 +180,30 @@ of them, a third, describe the project without naming any technology
 skills that are must or acceptable / returned skills; both are averaged per
 case.
 
-| Cases | Keyword fallback: recall | precision | Agent (live): recall | precision |
-|---|---|---|---|---|
-| explicit (8) | 0.97 | 0.97 | not run yet | |
-| implied (4) | 0.00 | 0.00 | not run yet | |
+Two live runs on day 5, one per prompt; the second prompt is the one the code
+ships with. Recall / precision:
 
-The fallback finds what a description names and nothing it only implies;
-that gap is what the agent is for. The fallback eval runs in CI
-(`go test ./internal/agent -run TestFallbackEval -v` prints the table). The
-live eval makes about 40-50 model calls and runs only on request:
+| Cases | Keyword fallback | Agent, run 1 (first prompt) | Agent, run 2 (shipped prompt) |
+|---|---|---|---|
+| explicit (8) | 0.97 / 0.97 | 1.00 / 1.00 | 0.97 / 0.94 |
+| implied (4) | 0.00 / 0.00 | 1.00 / 1.00 | 1.00 / 0.82 |
+| all (12) | 0.65 / 0.65 | 1.00 / 1.00 | 0.98 / 0.90 |
+
+The model answered all 12 cases in both runs, in 2-5 turns and 3-11 seconds
+per case. The fallback finds what a description names and nothing it only
+implies; the agent closes that gap. The first prompt's only example ("run in
+containers" implies Docker) leaked part of one implied case, so it was
+revised once. The revision scored lower precision, with extra general picks
+and a few stacks the description did not name. Each run is one sample on 12
+cases, so small differences are noise. Details, per-case tables and every
+pick: [`docs/eval/`](docs/eval/README.md).
+
+The fallback eval runs in CI (`go test ./internal/agent -run TestFallbackEval
+-v`). The live eval makes about 50 model calls and runs only on request;
+`EVAL_MAX_CALLS` is a hard cap on API calls, retries included:
 
 ```sh
-LLM_MODE=live EVAL_LIVE=1 go test ./internal/agent -run TestLiveEval -v
+LLM_MODE=live EVAL_LIVE=1 EVAL_MAX_CALLS=60 go test ./internal/agent -run TestLiveEval -v
 ```
 
 ## Tests and CI
@@ -184,8 +214,9 @@ go vet ./...
 go test ./...
 ```
 
-Tests never call the live API: the agent loop is tested with scripted model
-conversations, and the SDK adapter against a local HTTP server. Table-driven
+Tests never call the live API: the agent loop and the coach are tested with
+scripted model conversations (including thinking blocks, which go back to the
+model unchanged), and the SDK adapter against a local HTTP server. Table-driven
 cases stand alone. GitHub Actions runs `go vet` and `go test -race` on the Go
 version in `go.mod` and on the latest stable Go, plus gofmt and staticcheck on
 stable.
@@ -200,8 +231,9 @@ stable.
 | `internal/gap`, `roadmap` | Gap analysis; the path: order, merge, next step. |
 | `internal/store` | SQLite storage. |
 | `internal/llm` | `Advisor` interface, `Guard`, the SDK adapter; `llmtest` has the scripted fake. |
-| `internal/agent` | The tool loop, its tools and the keyword fallback. |
-| `internal/eval` | Eval cases and scoring. |
+| `internal/agent` | The skill picker: tool loop, tools, keyword fallback. |
+| `internal/coach` | The coach: one tool, field checks, fallback text. |
+| `internal/eval` | Eval cases and scoring; the live reports are in `docs/eval/`. |
 | `internal/web` | JSON API and pages. |
 | `tools/gofmthook` | Claude Code hook: formats every edited Go file. |
 | `tools/scrublogs` | Scrubs session logs before they are committed. |
@@ -214,8 +246,12 @@ spec is `docs/SPEC.md`.
 
 ## Known limits
 
-- The live agent has passed one smoke test on two projects; its prompt and
-  limits have not been measured with the live eval yet.
+- The eval has 12 cases and one run per prompt; the coach has been tried live
+  on two steps only, and has no eval.
+- The skill picker sometimes names a stack that the project description does
+  not (for example React for a docs chatbot).
+- Removing a skill from `skills.json` orphans the database rows that refer to
+  it (see "Where the data lives").
 - A skill that a new goal needs at a higher level, after its step was done, is
   reported but not added back to the path.
 - No authentication: anyone who can reach the server can see and change every

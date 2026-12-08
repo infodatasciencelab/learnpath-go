@@ -186,7 +186,7 @@ Keep it short: a few lines per field is enough. Don't put your name or other per
 - **Choice:** `POST /api/users/{id}/path/steps/{skillID}/coach` (and a "Coach me" button) coaches one todo step through one tool, with one retry after the server lists the problems. Checks: no unknown fields, analogy 1-300 characters naming the strongest skill (highest level, then most years), exactly two different pitfalls of 1-200, exercise 1-300. Stored in `step_coaching` with the target level it was written for; the path shows it only while that target holds.
 - **Why:** one step per click keeps the cost visible (1-2 calls) and a rebuild free. A tool gives a fixed shape without JSON parsing of prose. Its own table survives rebuilds, which rewrite `path_steps`. The first live smoke test fell back twice: analogies of 316 and 301 characters. The prompt now asks for about two thirds of each limit; then both steps passed in one turn. Trade-off: the user has to click per step.
 - **Agent's role:** taken unattended by the agent, within the shape I set; to be confirmed.
-- **Commits:** added in the next commit
+- **Commits:** `48355b1`
 - **Looking back:**
 
 ## Anything else

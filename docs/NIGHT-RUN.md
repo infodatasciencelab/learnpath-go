@@ -30,8 +30,8 @@ No more live calls after this point: 8 of the 110 are left unused.
 |---|---|---|
 | 1 | Live eval, agent vs fallback; one prompt revision allowed | done (see log) |
 | 2 | Coach (D17) | done (see log) |
-| 3 | README final | in progress |
-| 4a | `-seed` demo user | todo |
+| 3 | README final | done (see log) |
+| 4a | `-seed` demo user | in progress |
 | 4b | Dry-run preview of a goal change | todo |
 | 4c | Markdown export of the path | todo |
 | 4d | GitHub Actions versions | todo |
@@ -81,6 +81,14 @@ tests used free ports and checked that my own process was still running.
   - tests: 15 `Check` cases, 9 scripted conversations (including thinking and redacted_thinking sent back unchanged), the fallback checked against the limits for every skill, 5 store cases, 9 API cases, a scripted-model route test and a page test.
   - Checks: gofmt, vet and tests clean; 182 subtests of the changed packages pass when run alone.
   - Live: the first smoke test fell back on both steps (analogies of 316 and 301 characters, even after being told). Haiku does not count characters precisely, so the prompt now asks for about two thirds of each hard limit, and a rejection asks to rewrite at that size. After the change, Golang and Docker were each coached in one turn (5.7 s and 2.3 s).
+  - Commit `48355b1`.
+- **Bind fix:** commit `44ad059` (see the incident above).
+- **README done:**
+  - the draft banner is gone;
+  - the skill picker and the coach are both described under capability 5;
+  - new: how to show the fallback with `LLM_MODE=fail` (checked against the binary: both notes read `model call failed: forced failure (LLM_MODE=fail)`);
+  - the coach route, the coach button, coaching storage, both eval runs with a link to `docs/eval/`, and updated known limits.
+  - The curl session was rerun against my own server on a free port: all 2xx.
 
 ---
 
