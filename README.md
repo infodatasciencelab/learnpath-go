@@ -103,7 +103,8 @@ Open `http://localhost:8080`, create a user, then use the links at the top:
   manual); remove a skill, add one, undo a manual change.
 - **Path** (`/users/{id}/path`): "Update the path from the gap", progress, next
   step, "Mark done", and "Coach me" on each step still to do; the coaching
-  shows under its step with its source.
+  shows under its step with its source. "Preview a goal change" shows what a
+  new role or stack would do to the path, without saving it.
 
 ## Where the data lives and how to extend it
 
@@ -159,6 +160,7 @@ call the model.
 | `DELETE /api/users/{id}/skills/{skillID}` | | Remove a skill. |
 | `PUT /api/users/{id}/goal` | `{"kind": "role", "role_id"}` · `{"kind": "stack", "skill_id"}` · `{"kind": "project", "project"}` | Set the goal; clears earlier project picks. |
 | `POST /api/users/{id}/goal/skills` | | Run the agent on the project goal and save its picks. |
+| `POST /api/users/{id}/goal/preview` | same as `PUT .../goal` | Dry run of a goal change: what the path would add, make obsolete and keep. Saves nothing, never calls the model (`"saved": false`). |
 | `GET /api/users/{id}/gap` | | The gap and every manual change. |
 | `PUT /api/users/{id}/gap/manual/{skillID}` | `{"action": "add", "level"}` · `{"action": "remove"}` | Add or remove a skill by hand. |
 | `DELETE /api/users/{id}/gap/manual/{skillID}` | | Undo a manual change. |
@@ -268,8 +270,14 @@ spec is `docs/SPEC.md`.
   reported but not added back to the path.
 - No authentication: anyone who can reach the server can see and change every
   user. It is meant to run locally.
-- Extensions (dry-run preview of a goal change, Markdown export) are not built.
+- The Markdown export extension is not built.
 
 ## Extras
 
 - `-seed`: a demo user on an empty database (see "Run it").
+- Dry-run preview of a goal change: `POST /api/users/{id}/goal/preview` and a
+  form on the path page. It applies the goal to a copy of the profile, as
+  setting it would: project picks are cleared, and manual gap changes stay.
+  It then merges the new gap into the saved path in memory and returns the
+  summary of changes. For a project goal it can show only the manual changes,
+  because the picks come from the agent after the change.

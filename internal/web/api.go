@@ -124,6 +124,18 @@ func (s *Server) putGoal(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	g, ok := s.decodeGoal(w, r)
+	if !ok {
+		return
+	}
+	if !s.storeOK(w, s.profiles.SetGoal(r.Context(), id, g)) {
+		return
+	}
+	s.writeProfile(w, r, id, http.StatusOK)
+}
+
+// decodeGoal reads and validates a goal body; a bad one is a 400.
+func (s *Server) decodeGoal(w http.ResponseWriter, r *http.Request) (profile.Goal, bool) {
 	var req struct {
 		Kind    string `json:"kind"`
 		RoleID  string `json:"role_id"`
@@ -131,18 +143,15 @@ func (s *Server) putGoal(w http.ResponseWriter, r *http.Request) {
 		SkillID int    `json:"skill_id"`
 	}
 	if !s.decode(w, r, &req) {
-		return
+		return profile.Goal{}, false
 	}
 	g, err := profile.Goal{Kind: profile.GoalKind(req.Kind), RoleID: req.RoleID, Project: req.Project, SkillID: req.SkillID}.
 		Clean(s.graph, s.roles)
 	if err != nil {
 		s.writeError(w, http.StatusBadRequest, err)
-		return
+		return profile.Goal{}, false
 	}
-	if !s.storeOK(w, s.profiles.SetGoal(r.Context(), id, g)) {
-		return
-	}
-	s.writeProfile(w, r, id, http.StatusOK)
+	return g, true
 }
 
 // userID parses the {id} path value; a malformed id is a 400.

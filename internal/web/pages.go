@@ -22,6 +22,7 @@ type pageData struct {
 	Profile *profileJSON
 	Gap     *gapJSON
 	Path    *pathJSON
+	Preview *previewJSON
 	Skills  []skills.Skill // sorted by name, for the select boxes
 	Roles   []roles.Role
 	Levels  []int
@@ -209,10 +210,22 @@ func (s *Server) setGoalForm(w http.ResponseWriter, r *http.Request) {
 	if !ok || !s.parseForm(w, r) {
 		return
 	}
+	g, ok := s.formGoal(w, r)
+	if !ok {
+		return
+	}
+	if s.storeFailed(w, s.profiles.SetGoal(r.Context(), id, g)) {
+		return
+	}
+	redirect(w, r, "/users/%d", id)
+}
+
+// formGoal reads and validates a goal from a parsed form; a bad one is a 400.
+func (s *Server) formGoal(w http.ResponseWriter, r *http.Request) (profile.Goal, bool) {
 	skillID, err := formInt(r, "skill_id", true)
 	if err != nil {
 		s.pageError(w, http.StatusBadRequest, err)
-		return
+		return profile.Goal{}, false
 	}
 	g, err := profile.Goal{
 		Kind:    profile.GoalKind(r.PostFormValue("kind")),
@@ -222,12 +235,9 @@ func (s *Server) setGoalForm(w http.ResponseWriter, r *http.Request) {
 	}.Clean(s.graph, s.roles)
 	if err != nil {
 		s.pageError(w, http.StatusBadRequest, err)
-		return
+		return profile.Goal{}, false
 	}
-	if s.storeFailed(w, s.profiles.SetGoal(r.Context(), id, g)) {
-		return
-	}
-	redirect(w, r, "/users/%d", id)
+	return g, true
 }
 
 func (s *Server) gapPage(w http.ResponseWriter, r *http.Request) {

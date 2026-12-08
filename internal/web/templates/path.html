@@ -19,6 +19,35 @@
   <button>Update the path from the gap</button>
 </form>
 
+{{with .Preview}}
+<div class="notice" id="preview">
+  <strong>Preview, nothing saved:</strong> with the goal
+  {{with .Goal}}{{if .RoleName}}{{.RoleName}}{{else if .SkillName}}{{.SkillName}} (new stack){{else}}{{.Kind}}{{end}}{{end}},
+  {{with .Changes}}
+  {{if .Added}}the path would add {{range $i, $s := .Added}}{{if $i}}, {{end}}{{$s.Name}}{{end}}.{{end}}
+  {{if .Obsoleted}}It would make obsolete {{range $i, $s := .Obsoleted}}{{if $i}}, {{end}}{{$s.Name}}{{end}}.{{end}}
+  {{if .Kept}}It would keep {{range $i, $s := .Kept}}{{if $i}}, {{end}}{{$s.Name}}{{end}}.{{end}}
+  {{if .KeptDone}}Done steps stay done: {{range $i, $s := .KeptDone}}{{if $i}}, {{end}}{{$s.Name}}{{end}}.{{end}}
+  {{if not (or .Added .Obsoleted .Kept .KeptDone)}}nothing would change.{{end}}
+  {{end}}
+  {{if .Notice}}<br><span class="muted">{{.Notice}}</span>{{end}}
+</div>
+{{end}}
+
+<details{{if .Preview}} open{{end}}>
+  <summary>Preview a goal change</summary>
+  <form class="inline" method="post" action="/users/{{$p.UserID}}/path/preview">
+    <input type="hidden" name="kind" value="role">
+    <select name="role_id">{{range .Roles}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select>
+    <button>Preview role</button>
+  </form>
+  <form class="inline" method="post" action="/users/{{$p.UserID}}/path/preview">
+    <input type="hidden" name="kind" value="stack">
+    <select name="skill_id">{{range .Skills}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select>
+    <button>Preview new stack</button>
+  </form>
+</details>
+
 {{if $p.Steps}}
 <p>Progress: {{$p.Done}} done, {{$p.Todo}} to do.</p>
 {{with $p.Next}}<p class="next">Next: <strong>{{.Name}}</strong>, from {{.FromName}} to {{.Target}} · {{.TargetName}}.</p>{{end}}

@@ -32,8 +32,8 @@ No more live calls after this point: 8 of the 110 are left unused.
 | 2 | Coach (D17) | done (see log) |
 | 3 | README final | done (see log) |
 | 4a | `-seed` demo user | done (see log) |
-| 4b | Dry-run preview of a goal change | in progress |
-| 4c | Markdown export of the path | todo |
+| 4b | Dry-run preview of a goal change | done (see log) |
+| 4c | Markdown export of the path | in progress |
 | 4d | GitHub Actions versions | todo |
 
 ## Decisions taken unattended (to be confirmed)
@@ -95,6 +95,15 @@ tests used free ports and checked that my own process was still running.
   - 3 standalone test cases;
   - checked against the binary twice on a fresh database: the first start seeds, the second adds nothing;
   - README "Run it" and "Extras"; the work log's "Extensions built" row.
+  - Commit `cf7bf68`.
+- **4b preview done:**
+  - `POST /api/users/{id}/goal/preview` takes the same body as `PUT .../goal`, plus a page form (role or stack) that renders the path page with a preview box;
+  - it applies the goal to a copy of the profile, as `SetGoal` would (picks cleared, manual changes kept), and merges the gap into the saved path in memory;
+  - a project goal gets a notice, because its picks come from the agent after the change and the preview never calls the model;
+  - goal parsing is now shared by `PUT .../goal` and the preview (`decodeGoal`, `formGoal`); the routes are unchanged;
+  - tests: 8 API cases, each checking that the profile and the path read the same before and after the call, and a page test. One page check was wrong in my test (the CSS contains `status-obsolete`), not in the code;
+  - checked against the binary: the demo user's path keeps Docker and makes 5 steps obsolete in the preview, and the saved path is unchanged.
+  - Decision taken unattended: POST (it needs a body), and the page offers role and stack only.
 
 ---
 
