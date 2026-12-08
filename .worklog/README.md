@@ -4,32 +4,7 @@ Record the decisions that shaped your solution, and why you made them. Pick real
 
 Keep it short: a few lines per field is enough. Don't put your name or other personal details in this file.
 
-## Linking decisions to your git history
-
-Every decision must be traceable in your commits. Follow these three rules:
-
-1. **Give each decision an ID**: `D1`, `D2`, `D3`, and so on, in the order you make them.
-2. **Log it when you make it.** Add the entry to this file in the same commit as the first code that carries the decision out, or in an earlier commit. Don't write the log at the end.
-3. **Tag every commit that carries the decision out** with a trailer on the last line of the commit message:
-
-   ```
-   Add retry wrapper for outbound HTTP calls
-
-   Decision: D4
-   ```
-
-   A commit that carries out more than one decision gets one trailer line per decision.
-
-Don't squash, rebase or force-push your history, because that removes the link between this log and your code.
-
-Check your links before you submit:
-
-```
-git log --grep="Decision: D4" --oneline
-git log --oneline -- .worklog/README.md
-```
-
-The first command should list the commits for that decision. The second should show this file growing over the five days, not appearing in one commit at the end.
+**Decisions and commits:** every commit that carries out decision `Dn` ends with a `Decision: Dn` trailer, so `git log --grep="Decision: D4" --oneline` lists the commits for D4.
 
 ## About your build
 
@@ -43,12 +18,8 @@ The first command should list the commits for that decision. The second should s
 
 ## Decisions
 
-Copy the block below once per decision.
-
 ### D1. Rebuild in a new repo from a written case study, instead of continuing the prototype
-
-- **When:** day 4
-- **Area:** agent setup, process
+- **When:** day 4 · **Area:** agent setup, process
 - **Context:** a first prototype, built after kick-off, worked, but its git history, session logs and decision trail had problems. I wrote them up in a case study with Claude in a separate chat, outside this build session (the case study is kept outside this repo), and had to choose how to continue.
 - **Options considered:** keep working in the prototype repo; copy its code into a new repo; rebuild step by step from the case study, with the rules written first.
 - **Choice:** rebuild step by step.
@@ -58,9 +29,7 @@ Copy the block below once per decision.
 - **Looking back:**
 
 ### D2. Format Go files after every agent edit with a hook written in Go
-
-- **When:** day 4
-- **Area:** agent setup, tooling
+- **When:** day 4 · **Area:** agent setup, tooling
 - **Context:** the agent writes most of the Go code, and every file must stay gofmt-clean. In the prototype, style problems were found only at review. This Windows PC has no jq and no make.
 - **Options considered:** a bash one-liner in `settings.json` that parses the hook JSON with `sed`; a PowerShell hook using `ConvertFrom-Json`; a small Go program run by the hook.
 - **Choice:** a Go program, `tools/gofmthook`, run by a Claude Code `PostToolUse` hook on `Edit|Write`.
@@ -71,9 +40,7 @@ Copy the block below once per decision.
 - **Looking back:**
 
 ### D3. Run CI on GitHub Actions against the minimum and the latest Go
-
-- **When:** day 4
-- **Area:** testing, tooling
+- **When:** day 4 · **Area:** testing, tooling
 - **Context:** this PC has no C compiler, so `go test -race` can't run locally, and installing staticcheck was blocked. D2 also claims the code builds with the Go version in `go.mod`, and nothing checked that.
 - **Options considered:** CI with the `go.mod` version only; CI with the latest stable Go only; both, as two jobs.
 - **Choice:** one workflow on every push and pull request, with two jobs: the `go.mod` version (now 1.22) and stable. Both run `go vet` and `go test -race`; stable also runs gofmt and staticcheck v0.8.2. `GOTOOLCHAIN=local`, no API key, `LLM_MODE=off`.
@@ -83,9 +50,7 @@ Copy the block below once per decision.
 - **Looking back:**
 
 ### D4. Reuse the prototype's roles and eval cases, with changes
-
-- **When:** day 4
-- **Area:** data, evaluation
+- **When:** day 4 · **Area:** data, evaluation
 - **Context:** the prototype had 4 target roles (skill ids with a minimum level) and 12 hand-labelled eval cases, 4 of them describing the project without naming any technology. Every id and name was checked against `skills.json`: none is missing.
 - **Options considered:** write new roles and cases; reuse them unchanged; reuse them with changes.
 - **Choice:** reuse them with changes: a slug id per role (`backend-go`, `fullstack-ts`, `cloud-devops`, `ai-engineer`); JavaScript and Node.js at level 3 in the Full-stack TypeScript role; an `implied` field per case instead of an "implied:" prefix in the name; parsers that reject any id or name not in `skills.json`, spelled differently, or listed twice.
@@ -95,9 +60,7 @@ Copy the block below once per decision.
 - **Looking back:**
 
 ### D5. Embed the data files in the binary through a package at the repo root
-
-- **When:** day 4
-- **Area:** architecture, data
+- **When:** day 4 · **Area:** architecture, data
 - **Context:** the service needs `skills.json`, the roles and the eval cases at runtime. `skills.json` is the starter's file and stays unchanged at the repo root, and `go:embed` only reaches files in the package's own folder or below.
 - **Options considered:** a small package at the repo root that embeds the files; read them from disk with paths relative to the repo root; copy `skills.json` into a package folder with `go generate` and embed the copy.
 - **Choice:** the root package `learnpath` (`data.go`) embeds `skills.json`, `data/roles.json` and `data/eval_cases.json`, and `Load` parses and validates them at startup.
@@ -107,9 +70,7 @@ Copy the block below once per decision.
 - **Looking back:**
 
 ### D6. Use the latest SQLite driver and raise the Go minimum to 1.26
-
-- **When:** day 4
-- **Area:** dependencies, tooling
+- **When:** day 4 · **Area:** dependencies, tooling
 - **Context:** `modernc.org/sqlite` (pure Go, no CGO) is the allowed SQLite driver. The agent measured, in a scratch module, which `go` directive each version forces: the latest, v1.64.0, needs 1.26; v1.39.0 needs 1.23; v1.36.1 is the newest that keeps 1.22.
 - **Options considered:** latest driver with Go 1.26; v1.36.1 keeping Go 1.22; v1.39.0 with Go 1.23.
 - **Choice:** v1.64.0; `go.mod` says `go 1.26.0`, still with no `toolchain` line. The CI "minimum" job follows `go.mod`, so it now tests 1.26.
@@ -119,9 +80,7 @@ Copy the block below once per decision.
 - **Looking back:**
 
 ### D7. Store years of experience per skill
-
-- **When:** day 4
-- **Area:** data model
+- **When:** day 4 · **Area:** data model
 - **Context:** the skill profile has levels 1-5 per skill, and the spec also asks for years of experience.
 - **Options considered:** years per skill; one overall number on the profile; both.
 - **Choice:** each profile skill has a level and optional years (0 means not given, at most 60).
@@ -131,9 +90,7 @@ Copy the block below once per decision.
 - **Looking back:**
 
 ### D8. JSON API under /api/users, pages without the prefix
-
-- **When:** day 4
-- **Area:** API design
+- **When:** day 4 · **Area:** API design
 - **Context:** the service has a JSON API and server-rendered pages, and each needs URLs.
 - **Options considered:** JSON under `/api/users/...` with pages at `/users/...`; the same layout named `/api/profiles/...`; one URL per resource, with the `Accept` header choosing HTML or JSON.
 - **Choice:** `POST /api/users`, `GET /api/users/{id}`, `PUT` and `DELETE /api/users/{id}/skills/{skillID}`, `PUT /api/users/{id}/goal`. Gap and path routes will follow the same shape.
@@ -143,9 +100,7 @@ Copy the block below once per decision.
 - **Looking back:**
 
 ### D9. A new-stack goal targets that one skill at working level
-
-- **When:** day 4
-- **Area:** domain model
+- **When:** day 4 · **Area:** domain model
 - **Context:** a goal can be a role, a project or a new stack (one skill, such as Golang). The gap needs to know which skills a stack goal requires. In the graph, Golang has no children, Python has 6 and JavaScript 9 (including jQuery, Cypress and JSON).
 - **Options considered:** the stack skill alone at level 3, plus its ancestors at 2; the stack skill plus all its children in the graph at 2; borrow the requirements of a role that includes the skill, falling back to the skill alone.
 - **Choice:** the stack skill alone at level 3 (working), plus its ancestors at 2 like any required skill.
@@ -155,9 +110,7 @@ Copy the block below once per decision.
 - **Looking back:**
 
 ### D10. Manual gap changes belong to the user and survive a goal change
-
-- **When:** day 4
-- **Area:** domain model
+- **When:** day 4 · **Area:** domain model
 - **Context:** the user can add a skill to the gap or remove one, and those choices must survive recomputation. It was open whether a goal change counts as recomputation or resets them.
 - **Options considered:** manual changes belong to the current goal and are reset when it changes; they belong to the user and survive a goal change.
 - **Choice:** they belong to the user. One change per skill (an addition at a level, or a removal), stored apart from the goal. The gap lists every manual change and marks manual additions with the reason `manual`; each change can be undone with `DELETE /api/users/{id}/gap/manual/{skillID}`. Removals apply before ancestors are added: ancestors come in only for skills that stay in the gap.
@@ -167,9 +120,7 @@ Copy the block below once per decision.
 - **Looking back:**
 
 ### D11. Let the agent work unattended for one night, on a separate branch
-
-- **When:** day 4
-- **Area:** process, agent setup
+- **When:** day 4 · **Area:** process, agent setup
 - **Context:** after M3 it was evening on day 4. The video is recorded on day 5, and a lot of work was still left: path and progress, pages, the agent feature, a log scrubber and the README. Every step so far had waited for my approval.
 - **Options considered:** stop for the night and continue together on day 5; let the agent continue alone with the usual approval rules (it would stop at the first question); let it continue alone under special rules for one night.
 - **Choice:** one unattended night on branch `night-run`, started from `main` at `6985b31`. The scope, in order: M4 (path and progress); pages for profile, gap and path; the agent feature offline only (Advisor, Guard, keyword fallback, a tool loop tested with scripted responses, `LLM_MODE`, eval in fallback mode); a tested session-log scrubber; a README draft. For this night only, the agent commits and pushes `night-run` without my approval, one commit per milestone with the usual checks and trailers. Open decisions take the agent's recommended option and are logged as "taken unattended, to be confirmed". Hard limits: never call the live Anthropic API, never touch `main`, never amend or rewrite a commit, nothing outside the repo, no secrets. A blocked item is parked in `docs/NIGHT-RUN.md`, never a reason to stop.
@@ -179,9 +130,7 @@ Copy the block below once per decision.
 - **Looking back:**
 
 ### D12. Path API and merge details (taken unattended, confirmed on day 5)
-
-- **When:** day 4, night run
-- **Area:** API design, domain model
+- **When:** day 4, night run · **Area:** API design, domain model
 - **Context:** M4 needs a way to build the path, mark steps done and merge after a goal change. My instructions settled one step per skill (current level to target, and completing it raises the level) and the merge rule in `CLAUDE.md`; the API shape and two edge cases were open.
 - **Options considered:** rebuild the path automatically on every goal or skill change, or with an explicit POST; for a done step whose skill a new goal needs at a higher level: reopen it, add a second step, or keep it done and report it.
 - **Choice:** `GET /api/users/{id}/path` shows the saved path and never rebuilds it. `POST /api/users/{id}/path` merges the current gap into it and returns a summary of the changes (`added`, `obsoleted`, `kept`, `kept_done`, `done_still_missing`). `POST /api/users/{id}/path/steps/{skillID}/done` marks a step done and raises the profile level to the step's target, in one transaction; it never lowers a higher level, repeating it changes nothing, and an obsolete step gives 409. A done step always stays done; if a new goal needs that skill at a higher level, the summary lists it under `done_still_missing`, and the gap still shows it. An obsolete step needed again is added back as todo. Path order uses Kahn's algorithm, picking the largest missing level first, then the lowest id, among the steps whose ancestors are already placed.
@@ -191,9 +140,7 @@ Copy the block below once per decision.
 - **Looking back:**
 
 ### D13. Pages: forms with POST-redirect-GET over the same views as the API (taken unattended, confirmed on day 5)
-
-- **When:** day 4, night run
-- **Area:** UI, API design
+- **When:** day 4, night run · **Area:** UI, API design
 - **Context:** my instructions fixed plain server-rendered HTML, minimal styling, and the same use cases as the API. The routes, the form handling and how a page shows the merge summary were open.
 - **Options considered:** pages that call the JSON API from JavaScript; server-rendered forms that redirect after each POST; server-rendered forms that render the result directly.
 - **Choice:** server-rendered pages under `/users/{id}` (profile), `/users/{id}/gap` and `/users/{id}/path`, plus a home page at `/` that lists users and creates one. Each change is a form POST that redirects (303) back to its page. The one exception is "Update the path", which renders the path page directly so it can show the summary of changes. Pages render the same view structs the JSON API returns. Templates are embedded and parsed once in `web.New`, which now returns an error. A page is rendered into a buffer first, so a template error becomes a clean 500. Skills are picked from a select box sorted by name.
@@ -203,75 +150,34 @@ Copy the block below once per decision.
 - **Looking back:**
 
 ### D14. Project-goal agent, built and tested offline (details taken unattended, to be confirmed)
-
-- **When:** day 4, night run
-- **Area:** AI feature
+- **When:** day 4, night run · **Area:** AI feature
 - **Context:** my instructions fixed the design: our own tool loop (not the SDK runner) so tests can replay scripted responses; read-only tools; the model submits skills with a level and a reason; the server validates and sends errors back once; any failure falls back to keyword search; every answer carries its source; never call the live API tonight. The rest was open.
 - **Options considered:** for where the picks live: recompute them on every gap request, or store them with the goal; for the default `LLM_MODE`: live when a key is present, or off; for the fallback: plain name matching, or name matching plus aliases.
-- **Choice:**
-  - **Layering.** `internal/llm` holds a provider-neutral `Advisor` interface and a `Guard`. The Guard sets a per-call deadline, checks the stop reason first (refusal, max_tokens, anything unknown) and then every block: types, ids, valid JSON input, size limits. Then come the live adapter over the official SDK (v1.84.0, `claude-haiku-5-5`, one SDK retry, default `tool_choice`, no prefill), `Failing` for `LLM_MODE=fail`, and a scripted fake in `llmtest`.
-  - **The agent.** `internal/agent` runs at most 8 turns with `search_skills`, `skill_details` and `submit_skills`. A submission needs 1-12 existing, distinct skills, each with a level from 1 to 5 and a reason of 1-200 characters; unknown fields are rejected. An invalid submission is sent back once with every problem listed; a second invalid one falls back. The fallback matches whole words of skill names plus a short list of spelling variants and abbreviations (`go`, `postgres`, `k8s`…), never concepts, at level 3.
-  - **Storage and routes.** Picks are stored per user in `goal_picks`, with their source, and cleared when the goal changes. A project goal's gap uses them. `POST /api/users/{id}/goal/skills` (and a button on the profile page) runs the agent, with a 90-second cap on the whole run.
-  - **Configuration.** `LLM_MODE` unset means `live` when `ANTHROPIC_API_KEY` is set and `off` when it is not (changed on day 5, see below). `live` without a key logs a warning and uses the fallback. An unknown value stops the server.
-  - **Eval.** It scores recall and precision per case and averaged over explicit, implied and all cases. The fallback eval runs in CI. The live eval is a test that skips unless `LLM_MODE=live` and `EVAL_LIVE=1`.
-- **Why:**
-  - Storing the picks makes the gap, the path and the pages deterministic between model calls; a GET never calls the model.
-  - Defaulting to live only when a key is set: a judge who sets the key expects the agent to work, and without a key nothing can be spent. CI sets `LLM_MODE=off` and has no key. The night run had chosen off by default; I changed it on day 5 for this reason.
-  - Spelling-only aliases keep the fallback honest. It scores 0.97 recall and 0.97 precision on the explicit cases, and 0.00 on the implied ones, which is the gap the agent is meant to close.
-  - The adapter is tested against a local HTTP server that plays the API, so the request shape and response mapping are checked without a key.
-  - Trade-off: the agent is not done until it has run live. The prompt and the limits are untested against the real model.
+- **Choice:** `internal/llm` holds a provider-neutral `Advisor` interface and a `Guard`, which sets a per-call deadline, checks the stop reason first (refusal, max_tokens, anything unknown) and then every block (types, ids, valid JSON input, size limits). Behind it: the live adapter over the official SDK (v1.84.0, `claude-haiku-5-5`, one SDK retry, default `tool_choice`, no prefill), `Failing` for `LLM_MODE=fail`, and a scripted fake in `llmtest`. `internal/agent` runs at most 8 turns with `search_skills`, `skill_details` and `submit_skills`. A submission needs 1-12 existing, distinct skills, each with a level from 1 to 5 and a reason of 1-200 characters, and no unknown fields; an invalid one is sent back once with every problem listed, and a second one falls back. The fallback matches whole words of skill names plus spelling variants and abbreviations (`go`, `postgres`, `k8s`…), never concepts, at level 3. Picks are stored per user in `goal_picks` with their source, cleared when the goal changes, and used by a project goal's gap. `POST /api/users/{id}/goal/skills` (and a button on the profile page) runs the agent, capped at 90 seconds. `LLM_MODE` unset means `live` with `ANTHROPIC_API_KEY` set and `off` without (changed on day 5); `live` without a key warns and uses the fallback; an unknown value stops the server. The eval scores recall and precision per case, averaged over explicit, implied and all cases; the fallback eval runs in CI, the live one only with `LLM_MODE=live` and `EVAL_LIVE=1`.
+- **Why:** stored picks keep the gap, the path and the pages deterministic between model calls, and a GET never calls the model. Live by default only with a key, because a judge who sets the key expects the agent to work, and without one nothing can be spent; CI sets `LLM_MODE=off` and has no key. (The night run had chosen off by default; I changed it on day 5 for this reason.) Spelling-only aliases keep the fallback honest: 0.97 recall and 0.97 precision on the explicit cases, 0.00 on the implied ones, which is the gap the agent is meant to close. The adapter is tested against a local HTTP server that plays the API, so the request shape and the response mapping are checked without a key. Trade-off: the agent is not done until it has run live.
 - **Agent's role:** taken unattended by the agent, within the design I set. On day 5 I reviewed it and changed the `LLM_MODE` default; the rest is to be confirmed when I test it live.
 - **Commits:** `d0f1d43`
 - **Looking back:**
 
 ### D15. Scrub session logs with a tested Go tool (details taken unattended, confirmed on day 5)
-
-- **When:** day 4, night run
-- **Area:** tooling, privacy
+- **When:** day 4, night run · **Area:** tooling, privacy
 - **Context:** the session logs go into `agent-logs/` at the end. In the prototype, scrubbing was a manual step. They contain local paths with the Windows user name, emails, session and request ids, and could contain a key pasted by mistake. My instructions asked for a tested Go tool that scrubs home paths, the Windows user name, emails, ids and anything shaped like an API key.
 - **Options considered:** a list of `sed` commands; a Go tool with fixed names passed on the command line; a Go tool that learns the user names from the home paths in the logs.
-- **Choice:** `tools/scrublogs`. It first reads every input file and learns the user names from home paths (`C:\Users\NAME` with one or two backslashes, `/c/Users/NAME`, `/home/NAME`, `/Users/NAME`, and Claude Code's `C--Users-NAME-` folder names), plus any `-name` given. Then it replaces:
-  - API keys and tokens (`sk-ant-…`, `sk-…`, `ghp_…`, `github_pat_…`, `AKIA…`, bearer and `api_key=` values) with `<api-key>`;
-  - UUIDs with `<uuid>`, and prefixed ids (`msg_`, `req_`, `toolu_`, `org_`, `acct_`…) with `<id>`;
-  - emails with `<email>` (except `noreply@anthropic.com`);
-  - home folders with `~`;
-  - every other mention of a learned name with `<user>`.
-
-  Outputs are renamed `session-01.jsonl`…, because session file names are UUIDs. `-check` re-scans and exits 1 if anything is still found.
+- **Choice:** `tools/scrublogs`. It first reads every input file and learns the user names from home paths (`C:\Users\NAME` with one or two backslashes, `/c/Users/NAME`, `/home/NAME`, `/Users/NAME`, and Claude Code's `C--Users-NAME-` folder names), plus any `-name` given. Then it replaces API keys and tokens (`sk-ant-…`, `sk-…`, `ghp_…`, `github_pat_…`, `AKIA…`, bearer and `api_key=` values) with `<api-key>`; UUIDs with `<uuid>` and prefixed ids (`msg_`, `req_`, `toolu_`, `org_`, `acct_`…) with `<id>`; emails with `<email>` (except `noreply@anthropic.com`); home folders with `~`; and every other mention of a learned name with `<user>`. Outputs are renamed `session-01.jsonl`…, because session file names are UUIDs. `-check` re-scans and exits 1 if anything is still found.
 - **Why:** learning names from the paths means no real name has to be typed into the repo or a command line, and nothing is missed because someone forgot a spelling. The tests use only made-up names, emails and keys, and check that a scrubbed JSONL line is still valid JSON. Trade-off: the tool over-scrubs (any occurrence of a learned name, in any case), which is the safe side for a log.
 - **Agent's role:** taken unattended by the agent, within the scope I set. I reviewed and confirmed it on day 5. The tool was not run on the real logs tonight, because they live outside the repo.
 - **Commits:** `8366b45`
 - **Looking back:**
 
 ### D16. Send the model's thinking blocks back unchanged in the tool loop
-
-- **When:** day 5
-- **Area:** AI feature
+- **When:** day 5 · **Area:** AI feature
 - **Context:** the first live smoke test fell back on both projects. Claude Haiku 5.5 thinks by default, its responses can contain `thinking` blocks, and the Guard rejected them as an unknown type. The SDK docs say a thinking block comes back with empty text and a `signature`, must be sent back unmodified with the tool results, and the history must stay append-only.
 - **Options considered:** keep the blocks and send them back unchanged; turn thinking off in the request; drop them in the Guard.
 - **Choice:** keep them. `llm.Block` carries `thinking` (text and signature) and `redacted_thinking` (data) as opaque fields, mapped both ways with the SDK's own types. The Guard requires a signature or data and caps each field at 256 KiB. The agent sends every response back as it came and reads only tool calls. The thinking text is never stored or logged. `max_tokens` per call goes from 1024 to 4096, because thinking counts toward it.
 - **Why:** it is the correct handling, and the reasoning should help most on the implied cases, where the agent has to beat the fallback. Turning thinking off would lose that; dropping the blocks edits the history, which the API rejects. In the rerun smoke test the model answered both projects: 6 skills in 2 turns (3.2 s) for the explicit one, 10 in 5 turns (10.8 s) for the implied one. Trade-off: more tokens per turn and a slower implied case.
 - **Agent's role:** the agent's smoke test found the failure, and it proposed the three options. I chose the first for the reasons above, and asked it to check the SDK docs before writing code and never to store or log the thinking text.
-- **Commits:** the commit that adds this entry
+- **Commits:** `40c5413`
 - **Looking back:**
-
----
-
-### Example
-
-*Delete this example before you submit.*
-
-### D1. Use one shared formatter config instead of editor defaults
-
-- **When:** day 1
-- **Area:** tooling
-- **Context:** files written by the agent and by me were formatted differently, which made diffs noisy.
-- **Options considered:** rely on editor defaults; add a formatter with a config file in the repo.
-- **Choice:** a formatter with a config file, run before every commit.
-- **Why:** clean diffs make the agent's changes easier to review. Trade-off: one extra setup step.
-- **Agent's role:** I asked the agent to add the config and reformat the repo, then checked that only whitespace changed.
-- **Commits:** `a1b2c3d`, `e4f5a6b`
-- **Looking back:** same choice. I'd set it up before the first commit next time.
 
 ## Anything else
 
