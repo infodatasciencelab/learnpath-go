@@ -8,6 +8,7 @@ import (
 	"flag"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -108,9 +109,14 @@ func run(ctx context.Context, logger *slog.Logger, addr, dbPath string) error {
 		Handler:           ws.Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
+	// Bind first, so "listening" is logged only once the port is ours.
+	ln, err := net.Listen("tcp", addr)
+	if err != nil {
+		return fmt.Errorf("listen: %w", err)
+	}
 	errc := make(chan error, 1)
-	go func() { errc <- srv.ListenAndServe() }()
-	logger.Info("listening", "addr", addr, "db", dbPath,
+	go func() { errc <- srv.Serve(ln) }()
+	logger.Info("listening", "addr", ln.Addr().String(), "db", dbPath,
 		"skills", d.Graph.Len(), "roles", len(d.Roles), "llm_mode", mode)
 
 	select {

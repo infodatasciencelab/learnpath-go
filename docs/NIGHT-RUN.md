@@ -45,6 +45,26 @@ No more live calls after this point: 8 of the 110 are left unused.
 
 (none yet)
 
+## Incident: I changed data in your running server
+
+While checking the README's curl session (no API calls, key unset), I started
+the server on `localhost:8080`. A server was already running there (an older
+binary, probably yours from this morning), so mine failed to bind. My readiness
+check waited for the "listening" log line, which `main` printed *before* the
+bind, so the session's calls went to your server and its database (probably
+`learnpath.db` in the repo folder, the default `-db`). They:
+
+- created user 5, "Python_dev";
+- on user 1 ("Laura"): set Python to level 4 with 8 years, set the goal to the
+  role backend-go, rebuilt the path, and marked the Golang step done (Golang is
+  now level 4);
+- tried to coach Golang, which your older binary answered with 404.
+
+I do not know the earlier values and there is no backup, so I did not try to
+undo anything; I touched nothing more. Fixed forward: `main` now binds first
+and logs "listening" only once the port is taken, and from then on my smoke
+tests used free ports and checked that my own process was still running.
+
 ## Log
 
 - **Live eval done:**
