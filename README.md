@@ -274,13 +274,17 @@ spec is `docs/SPEC.md`.
 - The eval has 12 cases and one run per prompt; the coach has been tried live
   on two steps only, and has no eval.
 - The skill picker sometimes names a stack that the project description does
-  not (for example React for a docs chatbot).
+  not (for example React for a docs chatbot); that is why its precision is
+  0.90 while its recall is 0.98.
+- Stored coaching is not refreshed when the profile changes (a new strongest
+  skill, for example) until "Coach again" is used on that step.
 - Removing a skill from `skills.json` orphans the database rows that refer to
   it (see "Where the data lives").
 - A skill that a new goal needs at a higher level, after its step was done, is
   reported but not added back to the path.
 - No authentication: anyone who can reach the server can see and change every
   user. It is meant to run locally.
+
 ## Extras
 
 - `-seed`: a demo user on an empty database (see "Run it").

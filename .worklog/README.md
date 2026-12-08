@@ -14,7 +14,7 @@ Keep it short: a few lines per field is enough. Don't put your name or other per
 | Interface (API, CLI, UI, other) | JSON API plus server-rendered pages (`html/template`) |
 | Coding agent(s) and model(s) | Claude Code, Claude Opus 5.5, with the official gopls-lsp plugin |
 | LLM used in the agent feature | Claude Haiku 5.5 (`claude-haiku-5-5`) |
-| Extensions built, if any | Built on day 5, unattended: dry-run preview of a goal change (API and page); Markdown export of a path (`GET /users/{id}/path.md`); `-seed` demo user |
+| Extensions built, if any | Built on day 5, unattended, then confirmed: dry-run preview of a goal change (API and page); Markdown export of a path (`GET /users/{id}/path.md`); `-seed` demo user |
 
 ## Decisions
 
@@ -149,13 +149,13 @@ Keep it short: a few lines per field is enough. Don't put your name or other per
 - **Commits:** `26d3dd3`
 - **Looking back:**
 
-### D14. Project-goal agent, built and tested offline (details taken unattended, to be confirmed)
+### D14. Project-goal agent, built and tested offline (details taken unattended, confirmed on day 5)
 - **When:** day 4, night run · **Area:** AI feature
 - **Context:** my instructions fixed the design: our own tool loop (not the SDK runner) so tests can replay scripted responses; read-only tools; the model submits skills with a level and a reason; the server validates and sends errors back once; any failure falls back to keyword search; every answer carries its source; never call the live API tonight. The rest was open.
 - **Options considered:** for where the picks live: recompute them on every gap request, or store them with the goal; for the default `LLM_MODE`: live when a key is present, or off; for the fallback: plain name matching, or name matching plus aliases.
 - **Choice:** `internal/llm` holds a provider-neutral `Advisor` interface and a `Guard`, which sets a per-call deadline, checks the stop reason first (refusal, max_tokens, anything unknown) and then every block (types, ids, valid JSON input, size limits). Behind it: the live adapter over the official SDK (v1.84.0, `claude-haiku-5-5`, one SDK retry, default `tool_choice`, no prefill), `Failing` for `LLM_MODE=fail`, and a scripted fake in `llmtest`. `internal/agent` runs at most 8 turns with `search_skills`, `skill_details` and `submit_skills`. A submission needs 1-12 existing, distinct skills, each with a level from 1 to 5 and a reason of 1-200 characters, and no unknown fields; an invalid one is sent back once with every problem listed, and a second one falls back. The fallback matches whole words of skill names plus spelling variants and abbreviations (`go`, `postgres`, `k8s`…), never concepts, at level 3. Picks are stored per user in `goal_picks` with their source, cleared when the goal changes, and used by a project goal's gap. `POST /api/users/{id}/goal/skills` (and a button on the profile page) runs the agent, capped at 90 seconds. `LLM_MODE` unset means `live` with `ANTHROPIC_API_KEY` set and `off` without (changed on day 5); `live` without a key warns and uses the fallback; an unknown value stops the server. The eval scores recall and precision per case, averaged over explicit, implied and all cases; the fallback eval runs in CI, the live one only with `LLM_MODE=live` and `EVAL_LIVE=1`.
 - **Why:** stored picks keep the gap, the path and the pages deterministic between model calls, and a GET never calls the model. Live by default only with a key, because a judge who sets the key expects the agent to work, and without one nothing can be spent; CI sets `LLM_MODE=off` and has no key. (The night run had chosen off by default; I changed it on day 5 for this reason.) Spelling-only aliases keep the fallback honest: 0.97 recall and 0.97 precision on the explicit cases, 0.00 on the implied ones, which is the gap the agent is meant to close. The adapter is tested against a local HTTP server that plays the API, so the request shape and the response mapping are checked without a key. Trade-off: the agent is not done until it has run live.
-- **Agent's role:** taken unattended by the agent, within the design I set. On day 5 I reviewed it and changed the `LLM_MODE` default; the rest is to be confirmed when I test it live.
+- **Agent's role:** taken unattended by the agent, within the design I set. On day 5 I reviewed it and changed the `LLM_MODE` default. The live eval ran unattended on day 5 with one prompt revision; I confirmed the revised prompt, and both runs stay reported in `docs/eval/`. I tested the agent live in the browser, in live and fail mode, and with the live smoke test and the eval behind it, confirmed the rest on day 5.
 - **Commits:** `d0f1d43`
 - **Looking back:**
 
@@ -179,13 +179,13 @@ Keep it short: a few lines per field is enough. Don't put your name or other per
 - **Commits:** `40c5413`
 - **Looking back:**
 
-### D17. Coach one todo step on request, through a single tool, with a fixed fallback text (taken unattended, to be confirmed)
+### D17. Coach one todo step on request, through a single tool, with a fixed fallback text (taken unattended, confirmed on day 5)
 - **When:** day 5 · **Area:** AI feature
 - **Context:** my instructions fixed the shape (an analogy to the user's strongest skill, exactly two pitfalls, a first exercise), POST only, stored, shown with its source, the same Guard, field-by-field checks, limits stated in the prompt, a deterministic fallback. Open: what triggers it, how the answer is structured, how coaching survives path rebuilds.
 - **Options considered:** coach every new step after a path rebuild, or one step per click; a `submit_coaching` tool, or JSON in text; coaching stored with the step, or in its own table.
 - **Choice:** `POST /api/users/{id}/path/steps/{skillID}/coach` (and a "Coach me" button) coaches one todo step through one tool, with one retry after the server lists the problems. Checks: no unknown fields, analogy 1-300 characters naming the strongest skill (highest level, then most years), exactly two different pitfalls of 1-200, exercise 1-300. Stored in `step_coaching` with the target level it was written for; the path shows it only while that target holds.
 - **Why:** one step per click keeps the cost visible (1-2 calls) and a rebuild free. A tool gives a fixed shape without JSON parsing of prose. Its own table survives rebuilds, which rewrite `path_steps`. The first live smoke test fell back twice: analogies of 316 and 301 characters. The prompt now asks for about two thirds of each limit; then both steps passed in one turn. Trade-off: the user has to click per step.
-- **Agent's role:** taken unattended by the agent, within the shape I set; to be confirmed.
+- **Agent's role:** taken unattended by the agent, within the shape I set. I reviewed it, tried it in the browser and confirmed it on day 5.
 - **Commits:** `48355b1`
 - **Looking back:**
 
