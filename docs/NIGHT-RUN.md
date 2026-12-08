@@ -7,7 +7,62 @@ the night run. Live API calls allowed, hard budget **110 model calls**.
 
 ## Summary
 
-(written when the run ends)
+**Everything in scope is done; nothing is parked.** Every commit is pushed to
+`night-run` with CI green; `main` is untouched. **102 of the 110 live calls
+were used**, counted below. The key and the thinking text were never printed,
+logged or stored.
+
+**Read first: I changed data in your running server** (see "Incident" below).
+A server was already listening on `localhost:8080`, and a README check of mine
+sent requests to it. It created user 5 and changed user 1 ("Laura"): skills,
+goal, path, and Golang marked done. I could not undo it safely. The cause, a
+"listening" log line printed before the bind, is fixed in `44ad059`.
+
+| Item | Commit | CI |
+|---|---|---|
+| 1 Live eval, agent vs fallback, two runs | `3fad77f` | green, run 48021543064 |
+| 2 Coach (D17) | `48355b1` | green, run 48023301834 |
+| Fix: log "listening" only after the bind | `44ad059` | green, run 48023639470 |
+| 3 README final | `f4732a1` | green, run 48023684119 |
+| 4a `-seed` demo user | `cf7bf68` | green, run 48023887991 |
+| 4b Dry-run preview of a goal change | `e13aed8` | green, run 48024651231 |
+| 4c Markdown export | `c892a90` | green, run 48025248045 |
+| 4d Actions on Node.js 24 (checkout and setup-go v7) | `c1481d5` | green, run 48025342563; the Node.js 20 warning is gone |
+
+**Live eval** (recall / precision; details in `docs/eval/`):
+
+| Cases | Fallback | Run 1, first prompt | Run 2, shipped prompt |
+|---|---|---|---|
+| explicit (8) | 0.97 / 0.97 | 1.00 / 1.00 | 0.97 / 0.94 |
+| implied (4) | 0.00 / 0.00 | 1.00 / 1.00 | 1.00 / 0.82 |
+| all (12) | 0.65 / 0.65 | 1.00 / 1.00 | 0.98 / 0.90 |
+
+The first prompt's only example leaked part of one implied case, so I used
+the one revision. It scored *lower* precision, and I kept it anyway; both
+runs are reported.
+
+**Coach, live:** the first try fell back on both steps (analogies of 316 and
+301 characters against a 300 limit). After asking for about two thirds of each
+limit, Golang and Docker were each coached by the model in one turn.
+
+**To confirm** (taken unattended):
+
+- keeping the revised prompt;
+- D17, the coach design (in the work log, 10 lines; the log is at 196 lines);
+- the preview as a POST, with only role and stack on the page;
+- the export at `/users/{id}/path.md`, beside the pages;
+- the demo user's skills.
+
+**Internal changes:** a new `step_coaching` table, and 5 new routes (coach, preview and export; none changed or removed). `web.New` takes a `Coacher`, and `Profiles` has `SetCoaching` and `Coaching`. `putGoal` and `setGoalForm` now share their parsing with the preview.
+
+**Mistakes, besides the incident:** two wrong test expectations of mine: the CSS contains `status-obsolete`, and the error page escapes quotes. The code was right both times.
+
+**Still yours:**
+- review, then fast-forward `main`;
+- confirm the items above;
+- check user 1 in your local database;
+- "Looking back" in the work log;
+- export the session logs last (`tools/scrublogs`).
 
 ## Live API calls (budget 110)
 
@@ -34,7 +89,7 @@ No more live calls after this point: 8 of the 110 are left unused.
 | 4a | `-seed` demo user | done (see log) |
 | 4b | Dry-run preview of a goal change | done (see log) |
 | 4c | Markdown export of the path | done (see log) |
-| 4d | GitHub Actions versions | in progress |
+| 4d | GitHub Actions versions | done (see log) |
 
 ## Decisions taken unattended (to be confirmed)
 
@@ -116,6 +171,8 @@ tests used free ports and checked that my own process was still running.
   - the latest releases and their `action.yml`, checked through the GitHub API: checkout v7.0.1 (2026-07-20) and setup-go v7.1.0 (2026-11-17) run on node24; our v4 and v5 ran on node20, which triggers the deprecation warning. The `v7` major tags exist.
   - The release notes of v5-v7 were checked for breaking changes: checkout v7 blocks fork checkouts for `pull_request_target`, which we don't use; setup-go v6 changed toolchain handling, which matters only with a `toolchain` line in `go.mod`, and we have none.
   - Updated to `actions/checkout@v7` and `actions/setup-go@v7`.
+  - Commit `c1481d5`, CI run 48025342563 green. The previous run (48025248045) had the annotation "Node.js 20 is deprecated … actions/checkout@v4, actions/setup-go@v5"; the new run has no annotations.
+- All commits of this run were checked green through the GitHub API (see the summary).
 
 ---
 
