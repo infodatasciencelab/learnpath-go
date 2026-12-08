@@ -14,7 +14,7 @@ Keep it short: a few lines per field is enough. Don't put your name or other per
 | Interface (API, CLI, UI, other) | JSON API plus server-rendered pages (`html/template`) |
 | Coding agent(s) and model(s) | Claude Code, Claude Opus 5.5, with the official gopls-lsp plugin |
 | LLM used in the agent feature | Claude Haiku 5.5 (`claude-haiku-5-5`) |
-| Extensions built, if any | Built on day 5, unattended: dry-run preview of a goal change (API and page); `-seed` demo user. Planned, not built yet: Markdown export of a path |
+| Extensions built, if any | Built on day 5, unattended: dry-run preview of a goal change (API and page); Markdown export of a path (`GET /users/{id}/path.md`); `-seed` demo user |
 
 ## Decisions
 

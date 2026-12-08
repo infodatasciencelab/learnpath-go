@@ -104,7 +104,8 @@ Open `http://localhost:8080`, create a user, then use the links at the top:
 - **Path** (`/users/{id}/path`): "Update the path from the gap", progress, next
   step, "Mark done", and "Coach me" on each step still to do; the coaching
   shows under its step with its source. "Preview a goal change" shows what a
-  new role or stack would do to the path, without saving it.
+  new role or stack would do to the path, without saving it. "Export as
+  Markdown" downloads the path (`GET /users/{id}/path.md`).
 
 ## Where the data lives and how to extend it
 
@@ -270,8 +271,6 @@ spec is `docs/SPEC.md`.
   reported but not added back to the path.
 - No authentication: anyone who can reach the server can see and change every
   user. It is meant to run locally.
-- The Markdown export extension is not built.
-
 ## Extras
 
 - `-seed`: a demo user on an empty database (see "Run it").
@@ -281,3 +280,7 @@ spec is `docs/SPEC.md`.
   It then merges the new gap into the saved path in memory and returns the
   summary of changes. For a project goal it can show only the manual changes,
   because the picks come from the agent after the change.
+- Markdown export of the path: `GET /users/{id}/path.md` (read-only, a
+  download), linked from the path page. It contains the goal, the progress and
+  next step, the steps in path order as a table, and each step's coaching with
+  its source.

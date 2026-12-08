@@ -116,6 +116,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /users/{id}/path", s.pathPage)
 	mux.HandleFunc("POST /users/{id}/path", s.rebuildPathForm)
 	mux.HandleFunc("POST /users/{id}/path/preview", s.previewGoalForm)
+	mux.HandleFunc("GET /users/{id}/path.md", s.exportPath)
 	mux.HandleFunc("POST /users/{id}/path/steps/{skillID}/done", s.completeStepForm)
 	mux.HandleFunc("POST /users/{id}/path/steps/{skillID}/coach", s.coachStepForm)
 	return s.logRequests(mux)

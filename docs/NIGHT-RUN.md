@@ -33,8 +33,8 @@ No more live calls after this point: 8 of the 110 are left unused.
 | 3 | README final | done (see log) |
 | 4a | `-seed` demo user | done (see log) |
 | 4b | Dry-run preview of a goal change | done (see log) |
-| 4c | Markdown export of the path | in progress |
-| 4d | GitHub Actions versions | todo |
+| 4c | Markdown export of the path | done (see log) |
+| 4d | GitHub Actions versions | in progress |
 
 ## Decisions taken unattended (to be confirmed)
 
@@ -104,6 +104,13 @@ tests used free ports and checked that my own process was still running.
   - tests: 8 API cases, each checking that the profile and the path read the same before and after the call, and a page test. One page check was wrong in my test (the CSS contains `status-obsolete`), not in the code;
   - checked against the binary: the demo user's path keeps Docker and makes 5 steps obsolete in the preview, and the saved path is unchanged.
   - Decision taken unattended: POST (it needs a body), and the page offers role and stack only.
+  - Commit `e13aed8`.
+- **4c Markdown export done:**
+  - `GET /users/{id}/path.md` serves `text/markdown` as a download (`learning-path-user-N.md`): the goal, the progress and next step, the steps in path order as a table (cells escaped), and each step's coaching with its source;
+  - errors use the HTML error page, like the other pages; a link sits on the path page;
+  - tests: 6 standalone cases and a link test. One expectation was wrong in my test (the error page escapes quotes), not in the code;
+  - checked against the binary with the seeded demo user and one coached step.
+  - Decision taken unattended: the route sits beside the pages (`/users/...`), not under `/api`, because it is a document for people, not JSON.
 
 ---
 

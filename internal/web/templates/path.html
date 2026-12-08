@@ -49,7 +49,7 @@
 </details>
 
 {{if $p.Steps}}
-<p>Progress: {{$p.Done}} done, {{$p.Todo}} to do.</p>
+<p>Progress: {{$p.Done}} done, {{$p.Todo}} to do. <a href="/users/{{$p.UserID}}/path.md">Export as Markdown</a></p>
 {{with $p.Next}}<p class="next">Next: <strong>{{.Name}}</strong>, from {{.FromName}} to {{.Target}} · {{.TargetName}}.</p>{{end}}
 <table>
   <tr><th>#</th><th>Skill</th><th>From</th><th>Target</th><th>Why</th><th>Status</th><th></th></tr>
