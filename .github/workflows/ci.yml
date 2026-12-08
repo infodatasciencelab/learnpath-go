@@ -23,9 +23,10 @@ jobs:
       GOTOOLCHAIN: local # use the installed Go; fail instead of downloading a newer one
       LLM_MODE: "off" # CI never calls the Anthropic API; no key is configured
     steps:
-      - uses: actions/checkout@v4
+      # v7 of both run on Node.js 24; v4 and v5 ran on the deprecated Node.js 20.
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version: ${{ matrix.go-version }}
           go-version-file: ${{ matrix.go-version-file }}

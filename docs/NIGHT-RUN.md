@@ -111,6 +111,11 @@ tests used free ports and checked that my own process was still running.
   - tests: 6 standalone cases and a link test. One expectation was wrong in my test (the error page escapes quotes), not in the code;
   - checked against the binary with the seeded demo user and one coached step.
   - Decision taken unattended: the route sits beside the pages (`/users/...`), not under `/api`, because it is a document for people, not JSON.
+  - Commit `c892a90`.
+- **4d Actions versions:**
+  - the latest releases and their `action.yml`, checked through the GitHub API: checkout v7.0.1 (2026-07-20) and setup-go v7.1.0 (2026-11-17) run on node24; our v4 and v5 ran on node20, which triggers the deprecation warning. The `v7` major tags exist.
+  - The release notes of v5-v7 were checked for breaking changes: checkout v7 blocks fork checkouts for `pull_request_target`, which we don't use; setup-go v6 changed toolchain handling, which matters only with a `toolchain` line in `go.mod`, and we have none.
+  - Updated to `actions/checkout@v7` and `actions/setup-go@v7`.
 
 ---
 
