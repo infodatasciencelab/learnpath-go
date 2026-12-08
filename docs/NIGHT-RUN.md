@@ -18,14 +18,19 @@ with an SDK middleware that refuses to send past its cap.
 |---|---|---|
 | Live eval run 1 (original prompt, cap 55) | 46 | 46 |
 | Live eval run 2 (revised prompt, cap 50) | 50 | 96 |
+| Coach smoke test 1: Golang and Docker, 2 turns each, both fell back (analogy over 300 characters) | 4 | 100 |
+| Coach smoke test 2 (prompt asks for two thirds of each limit): Golang, 1 turn, model | 1 | 101 |
+| Coach smoke test 3: Docker, 1 turn, model; the path page shows it | 1 | 102 |
+
+No more live calls after this point: 8 of the 110 are left unused.
 
 ## Scope and status
 
 | # | Item | Status |
 |---|---|---|
 | 1 | Live eval, agent vs fallback; one prompt revision allowed | done (see log) |
-| 2 | Coach (D17) | in progress |
-| 3 | README final | todo |
+| 2 | Coach (D17) | done (see log) |
+| 3 | README final | in progress |
 | 4a | `-seed` demo user | todo |
 | 4b | Dry-run preview of a goal change | todo |
 | 4c | Markdown export of the path | todo |
@@ -34,6 +39,7 @@ with an SDK middleware that refuses to send past its cap.
 ## Decisions taken unattended (to be confirmed)
 
 - **Prompt revision, and keeping it.** I revised the prompt because its only example of an implied skill ("run in containers" implies Docker) leaked part of one implied eval case, and the smoke test had shown the agent naming an unnamed stack. The revised prompt scored lower precision (0.90 vs 1.00), with the same recall. I kept it anyway, because it is the prompt without the leak and the README must report the prompt the code ships with. Both runs are reported in `docs/eval/`. The other way: revert to the original prompt, which would be a second prompt change, and then fix the leak by changing its example.
+- **D17, the coach.** One todo step per POST, through a single `submit_coaching` tool, stored in a new `step_coaching` table tied to the target level, shown on the path page only while that target holds. The details are in the work log. When the analogy is checked against "the strongest skill", that skill is the user's highest level, then most years, then lowest id, leaving out the step's own skill.
 
 ## Parked
 
@@ -47,6 +53,14 @@ with an SDK middleware that refuses to send past its cap.
   - Run 2, revised prompt: explicit 0.97 / 0.94, implied 1.00 / 0.82, all 0.98 / 0.90; 50 calls, which was exactly its cap (no case was cut off).
   - The fallback: explicit 0.97 / 0.97, implied 0.00 / 0.00.
   - The summary and caveats are in `docs/eval/README.md`.
+  - Commit `3fad77f`, CI run 48021543064 green; the trim commit `cb6ab9a` before it is green too (run 48020679126).
+- **Coach done (D17):**
+  - package `coach`: `Advise` (one tool, one retry with the problems listed), `Check` (field by field) and `Fallback`;
+  - a `step_coaching` table with `SetCoaching` and `Coaching` in the store;
+  - an API route and a page form; the path JSON and the page show each step's coaching with its source;
+  - tests: 15 `Check` cases, 9 scripted conversations (including thinking and redacted_thinking sent back unchanged), the fallback checked against the limits for every skill, 5 store cases, 9 API cases, a scripted-model route test and a page test.
+  - Checks: gofmt, vet and tests clean; 182 subtests of the changed packages pass when run alone.
+  - Live: the first smoke test fell back on both steps (analogies of 316 and 301 characters, even after being told). Haiku does not count characters precisely, so the prompt now asks for about two thirds of each hard limit, and a rejection asks to rewrite at that size. After the change, Golang and Docker were each coached in one turn (5.7 s and 2.3 s).
 
 ---
 

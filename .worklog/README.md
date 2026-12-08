@@ -179,6 +179,16 @@ Keep it short: a few lines per field is enough. Don't put your name or other per
 - **Commits:** `40c5413`
 - **Looking back:**
 
+### D17. Coach one todo step on request, through a single tool, with a fixed fallback text (taken unattended, to be confirmed)
+- **When:** day 5 · **Area:** AI feature
+- **Context:** my instructions fixed the shape (an analogy to the user's strongest skill, exactly two pitfalls, a first exercise), POST only, stored, shown with its source, the same Guard, field-by-field checks, limits stated in the prompt, a deterministic fallback. Open: what triggers it, how the answer is structured, how coaching survives path rebuilds.
+- **Options considered:** coach every new step after a path rebuild, or one step per click; a `submit_coaching` tool, or JSON in text; coaching stored with the step, or in its own table.
+- **Choice:** `POST /api/users/{id}/path/steps/{skillID}/coach` (and a "Coach me" button) coaches one todo step through one tool, with one retry after the server lists the problems. Checks: no unknown fields, analogy 1-300 characters naming the strongest skill (highest level, then most years), exactly two different pitfalls of 1-200, exercise 1-300. Stored in `step_coaching` with the target level it was written for; the path shows it only while that target holds.
+- **Why:** one step per click keeps the cost visible (1-2 calls) and a rebuild free. A tool gives a fixed shape without JSON parsing of prose. Its own table survives rebuilds, which rewrite `path_steps`. The first live smoke test fell back twice: analogies of 316 and 301 characters. The prompt now asks for about two thirds of each limit; then both steps passed in one turn. Trade-off: the user has to click per step.
+- **Agent's role:** taken unattended by the agent, within the shape I set; to be confirmed.
+- **Commits:** added in the next commit
+- **Looking back:**
+
 ## Anything else
 
 Optional: known limitations, shortcuts you took because of the five-day window, or what you'd build next.

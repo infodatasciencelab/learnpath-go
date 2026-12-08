@@ -6,6 +6,7 @@ import (
 
 	"github.com/infodatasciencelab/learnpath-go/internal/roadmap"
 	"github.com/infodatasciencelab/learnpath-go/internal/skills"
+	"github.com/infodatasciencelab/learnpath-go/internal/store"
 )
 
 type stepJSON struct {
@@ -17,6 +18,8 @@ type stepJSON struct {
 	TargetName string `json:"target_name"`
 	Reason     string `json:"reason"`
 	Status     string `json:"status"`
+	// Coaching is shown only if it was written for the step's current target.
+	Coaching *coachingJSON `json:"coaching,omitempty"`
 }
 
 type skillRefJSON struct {
@@ -127,10 +130,23 @@ func (s *Server) pathView(ctx context.Context, id int64) (pathJSON, error) {
 	if err != nil {
 		return pathJSON{}, err
 	}
+	coaching, err := s.profiles.Coaching(ctx, id)
+	if err != nil {
+		return pathJSON{}, err
+	}
+	bySkill := make(map[int]store.Coaching, len(coaching))
+	for _, c := range coaching {
+		bySkill[c.SkillID] = c
+	}
 	ordered := roadmap.Order(s.graph, steps)
 	out := pathJSON{UserID: id, Goal: toProfileJSON(p, s.graph, s.roles).Goal, Steps: make([]stepJSON, 0, len(ordered))}
 	for _, st := range ordered {
-		out.Steps = append(out.Steps, s.toStepJSON(st))
+		sj := s.toStepJSON(st)
+		if c, ok := bySkill[st.SkillID]; ok && c.Target == st.Target {
+			cj := s.toCoachingJSON(c)
+			sj.Coaching = &cj
+		}
+		out.Steps = append(out.Steps, sj)
 		switch st.Status {
 		case roadmap.StatusTodo:
 			out.Todo++

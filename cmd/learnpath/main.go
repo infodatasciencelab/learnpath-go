@@ -15,6 +15,7 @@ import (
 
 	learnpath "github.com/infodatasciencelab/learnpath-go"
 	"github.com/infodatasciencelab/learnpath-go/internal/agent"
+	"github.com/infodatasciencelab/learnpath-go/internal/coach"
 	"github.com/infodatasciencelab/learnpath-go/internal/llm"
 	"github.com/infodatasciencelab/learnpath-go/internal/store"
 	"github.com/infodatasciencelab/learnpath-go/internal/web"
@@ -98,7 +99,7 @@ func run(ctx context.Context, logger *slog.Logger, addr, dbPath string) error {
 	if err != nil {
 		return err
 	}
-	ws, err := web.New(st, d.Graph, d.Roles, agent.New(adv, d.Graph), logger)
+	ws, err := web.New(st, d.Graph, d.Roles, agent.New(adv, d.Graph), coach.New(adv), logger)
 	if err != nil {
 		return err
 	}

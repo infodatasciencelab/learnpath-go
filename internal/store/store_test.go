@@ -273,11 +273,66 @@ func TestMissingUser(t *testing.T) {
 		{"SavePath", func() error { return s.SavePath(ctx, 42, nil) }},
 		{"CompleteStep", func() error { return s.CompleteStep(ctx, 42, 13) }},
 		{"SetPicks", func() error { return s.SetPicks(ctx, 42, nil) }},
+		{"SetCoaching", func() error {
+			return s.SetCoaching(ctx, 42, store.Coaching{SkillID: 52, Target: 3, Analogy: "a", Pitfalls: [2]string{"b", "c"}, Exercise: "d", Source: "llm"})
+		}},
+		{"Coaching", func() error { _, err := s.Coaching(ctx, 42); return err }},
 	}
 	for _, c := range calls {
 		t.Run(c.name, func(t *testing.T) {
 			if err := c.call(); !errors.Is(err, store.ErrNotFound) {
 				t.Errorf("error = %v, want ErrNotFound", err)
+			}
+		})
+	}
+}
+
+// Each case starts from a fresh store with one user and applies its own
+// writes, then reads the coaching back.
+func TestCoaching(t *testing.T) {
+	ctx := context.Background()
+	goC := store.Coaching{SkillID: 52, Target: 4, Analogy: "Like Python.", Pitfalls: [2]string{"Errors.", "Classes."}, Exercise: "A CLI.", Source: "llm"}
+	dockerC := store.Coaching{SkillID: 13, Target: 3, Analogy: "Like a venv.", Pitfalls: [2]string{"Root.", "Size."}, Exercise: "A Dockerfile.", Source: "fallback"}
+	goAgain := goC
+	goAgain.Target, goAgain.Analogy, goAgain.Source = 5, "Like Python, but compiled.", "fallback"
+
+	tests := []struct {
+		name    string
+		writes  []store.Coaching
+		want    []store.Coaching
+		wantErr bool
+	}{
+		{name: "none yet", want: []store.Coaching{}},
+		{name: "two steps, sorted by skill id", writes: []store.Coaching{goC, dockerC}, want: []store.Coaching{dockerC, goC}},
+		{name: "coaching a step again replaces it", writes: []store.Coaching{goC, goAgain}, want: []store.Coaching{goAgain}},
+		{name: "an unknown source is rejected", writes: []store.Coaching{{SkillID: 52, Target: 3, Source: "guess"}}, wantErr: true},
+		{name: "a target outside 1-5 is rejected", writes: []store.Coaching{{SkillID: 52, Target: 0, Source: "llm"}}, wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s := openMemory(t)
+			id, err := s.CreateUser(ctx, "Ada")
+			if err != nil {
+				t.Fatalf("CreateUser: %v", err)
+			}
+			for _, c := range tt.writes {
+				err = s.SetCoaching(ctx, id, c)
+				if err != nil && !tt.wantErr {
+					t.Fatalf("SetCoaching(%+v): %v", c, err)
+				}
+			}
+			if tt.wantErr {
+				if err == nil {
+					t.Fatal("SetCoaching: want a CHECK constraint error")
+				}
+				return
+			}
+			got, err := s.Coaching(ctx, id)
+			if err != nil {
+				t.Fatalf("Coaching: %v", err)
+			}
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("Coaching = %+v\nwant       %+v", got, tt.want)
 			}
 		})
 	}

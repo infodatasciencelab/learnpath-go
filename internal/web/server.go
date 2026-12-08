@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/infodatasciencelab/learnpath-go/internal/agent"
+	"github.com/infodatasciencelab/learnpath-go/internal/coach"
 	"github.com/infodatasciencelab/learnpath-go/internal/profile"
 	"github.com/infodatasciencelab/learnpath-go/internal/roadmap"
 	"github.com/infodatasciencelab/learnpath-go/internal/roles"
@@ -38,6 +39,8 @@ type Profiles interface {
 	SavePath(ctx context.Context, userID int64, steps []roadmap.Step) error
 	CompleteStep(ctx context.Context, userID int64, skillID int) error
 	SetPicks(ctx context.Context, userID int64, picks []profile.GoalSkill) error
+	SetCoaching(ctx context.Context, userID int64, c store.Coaching) error
+	Coaching(ctx context.Context, userID int64) ([]store.Coaching, error)
 }
 
 // SkillPicker picks the skills a project needs. *agent.Agent implements it;
@@ -46,12 +49,19 @@ type SkillPicker interface {
 	Pick(ctx context.Context, project string) agent.Result
 }
 
+// Coacher writes advice for a path step. *coach.Coach implements it; it never
+// fails, falling back to a fixed text.
+type Coacher interface {
+	Advise(ctx context.Context, in coach.Input) coach.Result
+}
+
 // Server holds the handlers' dependencies. It is read-only after New.
 type Server struct {
 	profiles Profiles
 	graph    *skills.Graph
 	roles    []roles.Role
 	picker   SkillPicker
+	coacher  Coacher
 	logger   *slog.Logger
 	pages    map[string]*template.Template
 	byName   []skills.Skill // every skill sorted by name, for the forms
@@ -59,8 +69,8 @@ type Server struct {
 
 // New returns a Server, with its page templates parsed. Nothing is shared
 // between Servers.
-func New(profiles Profiles, graph *skills.Graph, rs []roles.Role, picker SkillPicker, logger *slog.Logger) (*Server, error) {
-	s := &Server{profiles: profiles, graph: graph, roles: rs, picker: picker, logger: logger, pages: map[string]*template.Template{}}
+func New(profiles Profiles, graph *skills.Graph, rs []roles.Role, picker SkillPicker, coacher Coacher, logger *slog.Logger) (*Server, error) {
+	s := &Server{profiles: profiles, graph: graph, roles: rs, picker: picker, coacher: coacher, logger: logger, pages: map[string]*template.Template{}}
 	funcs := template.FuncMap{"levelName": skills.LevelName, "add1": func(i int) int { return i + 1 }}
 	for _, name := range []string{"home", "profile", "gap", "path", "error"} {
 		t, err := template.New("layout.html").Funcs(funcs).ParseFS(templateFiles, "templates/layout.html", "templates/"+name+".html")
@@ -89,6 +99,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/users/{id}/path", s.getPath)
 	mux.HandleFunc("POST /api/users/{id}/path", s.postPath)
 	mux.HandleFunc("POST /api/users/{id}/path/steps/{skillID}/done", s.completeStep)
+	mux.HandleFunc("POST /api/users/{id}/path/steps/{skillID}/coach", s.coachStep)
 
 	// Pages: GET renders, POST changes and redirects (303) back to a page.
 	mux.HandleFunc("GET /{$}", s.homePage)
@@ -104,6 +115,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /users/{id}/path", s.pathPage)
 	mux.HandleFunc("POST /users/{id}/path", s.rebuildPathForm)
 	mux.HandleFunc("POST /users/{id}/path/steps/{skillID}/done", s.completeStepForm)
+	mux.HandleFunc("POST /users/{id}/path/steps/{skillID}/coach", s.coachStepForm)
 	return s.logRequests(mux)
 }
 

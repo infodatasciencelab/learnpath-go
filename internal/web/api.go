@@ -188,12 +188,13 @@ func (s *Server) decode(w http.ResponseWriter, r *http.Request, v any) bool {
 }
 
 // statusOf maps a store error to an HTTP status: 404 for a missing user or
-// step, 409 for an obsolete step, 500 otherwise.
+// step, 409 for an obsolete step or coaching a step that is not todo, 500
+// otherwise.
 func statusOf(err error) int {
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		return http.StatusNotFound
-	case errors.Is(err, store.ErrStepObsolete):
+	case errors.Is(err, store.ErrStepObsolete), errors.Is(err, errStepNotTodo):
 		return http.StatusConflict
 	default:
 		return http.StatusInternalServerError

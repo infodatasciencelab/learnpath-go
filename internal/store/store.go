@@ -77,7 +77,70 @@ func schema() []string {
 		status       TEXT NOT NULL CHECK (status IN ('todo', 'done', 'obsolete')),
 		PRIMARY KEY (user_id, skill_id)
 	)`,
+		// Coaching for a step, kept apart from path_steps (which every
+		// rebuild rewrites) and tied to the target level it was written for.
+		`CREATE TABLE IF NOT EXISTS step_coaching (
+		user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		skill_id     INTEGER NOT NULL,
+		target_level INTEGER NOT NULL CHECK (target_level BETWEEN 1 AND 5),
+		analogy      TEXT NOT NULL,
+		pitfall1     TEXT NOT NULL,
+		pitfall2     TEXT NOT NULL,
+		exercise     TEXT NOT NULL,
+		source       TEXT NOT NULL CHECK (source IN ('llm', 'fallback')),
+		PRIMARY KEY (user_id, skill_id)
+	)`,
 	}
+}
+
+// Coaching is the stored advice for one path step, written for its Target
+// level by Source ("llm" or "fallback").
+type Coaching struct {
+	SkillID  int
+	Target   int
+	Analogy  string
+	Pitfalls [2]string
+	Exercise string
+	Source   string
+}
+
+// SetCoaching stores the coaching for a step, replacing any earlier one.
+func (s *Store) SetCoaching(ctx context.Context, userID int64, c Coaching) error {
+	return s.inUserTx(ctx, userID, "set coaching", func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `
+			INSERT INTO step_coaching (user_id, skill_id, target_level, analogy, pitfall1, pitfall2, exercise, source)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+			ON CONFLICT (user_id, skill_id) DO UPDATE SET
+				target_level = excluded.target_level, analogy = excluded.analogy,
+				pitfall1 = excluded.pitfall1, pitfall2 = excluded.pitfall2,
+				exercise = excluded.exercise, source = excluded.source`,
+			userID, c.SkillID, c.Target, c.Analogy, c.Pitfalls[0], c.Pitfalls[1], c.Exercise, c.Source)
+		return err
+	})
+}
+
+// Coaching returns the user's stored coaching, sorted by skill id.
+func (s *Store) Coaching(ctx context.Context, userID int64) ([]Coaching, error) {
+	var out []Coaching
+	err := s.inUserTx(ctx, userID, "read coaching", func(tx *sql.Tx) error {
+		rows, err := tx.QueryContext(ctx, `
+			SELECT skill_id, target_level, analogy, pitfall1, pitfall2, exercise, source
+			FROM step_coaching WHERE user_id = ? ORDER BY skill_id`, userID)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		out = []Coaching{}
+		for rows.Next() {
+			var c Coaching
+			if err := rows.Scan(&c.SkillID, &c.Target, &c.Analogy, &c.Pitfalls[0], &c.Pitfalls[1], &c.Exercise, &c.Source); err != nil {
+				return err
+			}
+			out = append(out, c)
+		}
+		return rows.Err()
+	})
+	return out, err
 }
 
 // Open opens (or creates) the database at path and applies the schema. Use

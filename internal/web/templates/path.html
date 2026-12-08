@@ -25,15 +25,25 @@
 <table>
   <tr><th>#</th><th>Skill</th><th>From</th><th>Target</th><th>Why</th><th>Status</th><th></th></tr>
   {{range $i, $s := $p.Steps}}
-  <tr class="status-{{$s.Status}}">
+  <tr class="status-{{$s.Status}}" id="step-{{$s.SkillID}}">
     <td>{{add1 $i}}</td>
     <td>{{$s.Name}}</td>
     <td>{{$s.FromName}}</td>
     <td>{{$s.Target}} · {{$s.TargetName}}</td>
     <td>{{$s.Reason}}</td>
     <td>{{$s.Status}}</td>
-    <td>{{if eq $s.Status "todo"}}<form class="inline" method="post" action="/users/{{$p.UserID}}/path/steps/{{$s.SkillID}}/done"><button>Mark done</button></form>{{end}}</td>
+    <td>{{if eq $s.Status "todo"}}<form class="inline" method="post" action="/users/{{$p.UserID}}/path/steps/{{$s.SkillID}}/done"><button>Mark done</button></form>
+      <form class="inline" method="post" action="/users/{{$p.UserID}}/path/steps/{{$s.SkillID}}/coach"><button>{{if $s.Coaching}}Coach again{{else}}Coach me{{end}}</button></form>{{end}}</td>
   </tr>
+  {{with $s.Coaching}}
+  <tr><td></td><td colspan="6" class="coaching">
+    <strong>Analogy:</strong> {{.Analogy}}
+    <br><strong>Pitfalls:</strong>
+    <ul>{{range .Pitfalls}}<li>{{.}}</li>{{end}}</ul>
+    <strong>First exercise:</strong> {{.Exercise}}
+    <br><span class="muted">Coaching source: {{.Source}}</span>
+  </td></tr>
+  {{end}}
   {{end}}
 </table>
 {{else}}

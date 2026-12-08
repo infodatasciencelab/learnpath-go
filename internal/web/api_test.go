@@ -13,6 +13,7 @@ import (
 
 	learnpath "github.com/infodatasciencelab/learnpath-go"
 	"github.com/infodatasciencelab/learnpath-go/internal/agent"
+	"github.com/infodatasciencelab/learnpath-go/internal/coach"
 	"github.com/infodatasciencelab/learnpath-go/internal/store"
 	"github.com/infodatasciencelab/learnpath-go/internal/web"
 )
@@ -58,8 +59,15 @@ func newServer(t *testing.T, d learnpath.Data) *httptest.Server {
 	return newServerWith(t, d, agent.New(nil, d.Graph))
 }
 
-// newServerWith is newServer with a chosen skill picker.
+// newServerWith is newServer with a chosen skill picker; the coach's model is
+// off.
 func newServerWith(t *testing.T, d learnpath.Data, picker web.SkillPicker) *httptest.Server {
+	t.Helper()
+	return newServerFull(t, d, picker, coach.New(nil))
+}
+
+// newServerFull is newServer with a chosen skill picker and coach.
+func newServerFull(t *testing.T, d learnpath.Data, picker web.SkillPicker, coacher web.Coacher) *httptest.Server {
 	t.Helper()
 	st, err := store.Open(context.Background(), ":memory:")
 	if err != nil {
@@ -70,7 +78,7 @@ func newServerWith(t *testing.T, d learnpath.Data, picker web.SkillPicker) *http
 		t.Fatalf("CreateUser: %v", err)
 	}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	ws, err := web.New(st, d.Graph, d.Roles, picker, logger)
+	ws, err := web.New(st, d.Graph, d.Roles, picker, coacher, logger)
 	if err != nil {
 		t.Fatalf("web.New: %v", err)
 	}
