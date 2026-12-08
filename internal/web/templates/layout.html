@@ -18,6 +18,12 @@
   .status-done { color: #2e7d32; } .status-obsolete { color: #999; text-decoration: line-through; }
   td.coaching { background: #f5f7fb; padding: .5rem 1rem; }
   td.coaching ul { margin: .2rem 0; }
+  /* AI badge and source tags: the text always says what the colour means. */
+  .ai-badge { margin-left: auto; }
+  .ai-badge, .tag { padding: .1rem .5rem; border-radius: .8rem; border: 1px solid; font-size: .85em; white-space: nowrap; }
+  .ai-live, .tag-llm { background: #e8f5e9; color: #1b5e20; border-color: #2e7d32; }
+  .ai-off { background: #eeeeee; color: #424242; border-color: #9e9e9e; }
+  .ai-fail, .tag-fallback { background: #fff3cd; color: #6d4c00; border-color: #f0b400; }
 </style>
 </head>
 <body>
@@ -28,7 +34,9 @@
   <a href="/users/{{.UserID}}/gap">Gap</a>
   <a href="/users/{{.UserID}}/path">Path</a>
   {{end}}
+  <span class="ai-badge {{.AI.Class}}" title="The AI mode the server started with (LLM_MODE), not a live health check">{{.AI.Text}}</span>
 </nav>
 {{template "content" .}}
 </body>
 </html>
+{{define "sourceTag"}}{{if eq . "llm"}}<span class="tag tag-llm">by Claude</span>{{else}}<span class="tag tag-fallback">fallback, no AI</span>{{end}}{{end}}

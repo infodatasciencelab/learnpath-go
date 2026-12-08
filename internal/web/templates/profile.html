@@ -39,8 +39,7 @@
 </p>
 {{if eq .Kind "project"}}
 {{if .Picks}}
-<p>Skills picked for this project
-  (by {{with index .Picks 0}}{{if eq .Source "llm"}}the agent{{else}}the keyword fallback{{end}}{{end}}):</p>
+<p>Skills picked for this project {{with index .Picks 0}}{{template "sourceTag" .Source}}{{end}}</p>
 <table>
   <tr><th>Skill</th><th>Level needed</th><th>Why</th></tr>
   {{range .Picks}}<tr><td>{{.Name}}</td><td>{{.Level}} · {{.LevelName}}</td><td>{{.Reason}}</td></tr>{{end}}

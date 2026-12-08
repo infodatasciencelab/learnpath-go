@@ -55,6 +55,37 @@ type Coacher interface {
 	Advise(ctx context.Context, in coach.Input) coach.Result
 }
 
+// AIMode is the LLM mode the server started with. Every page shows it in a
+// badge; it is configuration, not a health check.
+type AIMode string
+
+const (
+	AILive     AIMode = "live"
+	AIOff      AIMode = "off"        // LLM_MODE=off
+	AIOffNoKey AIMode = "off-no-key" // off because ANTHROPIC_API_KEY is not set
+	AIFail     AIMode = "fail"       // every model call fails, to show the fallback
+)
+
+// aiBadge is the nav badge's CSS class and text. The text names the mode, so
+// the colour is never the only signal.
+type aiBadge struct {
+	Class, Text string
+}
+
+func badgeFor(m AIMode) (aiBadge, error) {
+	switch m {
+	case AILive:
+		return aiBadge{"ai-live", "AI: live"}, nil
+	case AIOff:
+		return aiBadge{"ai-off", "AI: off"}, nil
+	case AIOffNoKey:
+		return aiBadge{"ai-off", "AI: off (no API key)"}, nil
+	case AIFail:
+		return aiBadge{"ai-fail", "AI: fail (simulated failure)"}, nil
+	}
+	return aiBadge{}, fmt.Errorf("unknown AI mode %q", m)
+}
+
 // Server holds the handlers' dependencies. It is read-only after New.
 type Server struct {
 	profiles Profiles
@@ -62,6 +93,7 @@ type Server struct {
 	roles    []roles.Role
 	picker   SkillPicker
 	coacher  Coacher
+	badge    aiBadge
 	logger   *slog.Logger
 	pages    map[string]*template.Template
 	byName   []skills.Skill // every skill sorted by name, for the forms
@@ -69,8 +101,12 @@ type Server struct {
 
 // New returns a Server, with its page templates parsed. Nothing is shared
 // between Servers.
-func New(profiles Profiles, graph *skills.Graph, rs []roles.Role, picker SkillPicker, coacher Coacher, logger *slog.Logger) (*Server, error) {
-	s := &Server{profiles: profiles, graph: graph, roles: rs, picker: picker, coacher: coacher, logger: logger, pages: map[string]*template.Template{}}
+func New(profiles Profiles, graph *skills.Graph, rs []roles.Role, picker SkillPicker, coacher Coacher, mode AIMode, logger *slog.Logger) (*Server, error) {
+	badge, err := badgeFor(mode)
+	if err != nil {
+		return nil, err
+	}
+	s := &Server{profiles: profiles, graph: graph, roles: rs, picker: picker, coacher: coacher, badge: badge, logger: logger, pages: map[string]*template.Template{}}
 	funcs := template.FuncMap{"levelName": skills.LevelName, "add1": func(i int) int { return i + 1 }}
 	for _, name := range []string{"home", "profile", "gap", "path", "error"} {
 		t, err := template.New("layout.html").Funcs(funcs).ParseFS(templateFiles, "templates/layout.html", "templates/"+name+".html")

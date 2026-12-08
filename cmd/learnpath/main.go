@@ -67,24 +67,41 @@ func resolveMode(env string, hasKey bool) (mode, warning string, err error) {
 	}
 }
 
+// aiMode is what the pages' badge shows for a resolved mode. Off splits in
+// two: asked for with LLM_MODE=off, or forced by a missing key.
+func aiMode(env, mode string, hasKey bool) web.AIMode {
+	switch {
+	case mode == "live":
+		return web.AILive
+	case mode == "fail":
+		return web.AIFail
+	case !hasKey && env != "off":
+		return web.AIOffNoKey
+	default:
+		return web.AIOff
+	}
+}
+
 // advisorFromEnv builds the Advisor for the mode resolveMode picks. A nil
 // Advisor means off. The key is only checked for presence, never logged.
-func advisorFromEnv(logger *slog.Logger) (llm.Advisor, string, error) {
+func advisorFromEnv(logger *slog.Logger) (llm.Advisor, web.AIMode, error) {
 	key := os.Getenv("ANTHROPIC_API_KEY")
-	mode, warning, err := resolveMode(os.Getenv("LLM_MODE"), key != "")
+	env := os.Getenv("LLM_MODE")
+	mode, warning, err := resolveMode(env, key != "")
 	if err != nil {
 		return nil, "", err
 	}
 	if warning != "" {
 		logger.Warn(warning)
 	}
+	badge := aiMode(env, mode, key != "")
 	switch mode {
 	case "live":
-		return llm.NewGuard(llm.NewAnthropic(key), llmTimeout), mode, nil
+		return llm.NewGuard(llm.NewAnthropic(key), llmTimeout), badge, nil
 	case "fail":
-		return llm.NewGuard(llm.Failing{}, llmTimeout), mode, nil
+		return llm.NewGuard(llm.Failing{}, llmTimeout), badge, nil
 	default:
-		return nil, mode, nil
+		return nil, badge, nil
 	}
 }
 
@@ -160,7 +177,7 @@ func run(ctx context.Context, logger *slog.Logger, addr, dbPath string, seedDemo
 	if err != nil {
 		return err
 	}
-	ws, err := web.New(st, d.Graph, d.Roles, agent.New(adv, d.Graph), coach.New(adv), logger)
+	ws, err := web.New(st, d.Graph, d.Roles, agent.New(adv, d.Graph), coach.New(adv), mode, logger)
 	if err != nil {
 		return err
 	}

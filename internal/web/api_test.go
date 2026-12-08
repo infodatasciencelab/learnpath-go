@@ -66,8 +66,15 @@ func newServerWith(t *testing.T, d learnpath.Data, picker web.SkillPicker) *http
 	return newServerFull(t, d, picker, coach.New(nil))
 }
 
-// newServerFull is newServer with a chosen skill picker and coach.
+// newServerFull is newServer with a chosen skill picker and coach. The badge
+// says the AI is off.
 func newServerFull(t *testing.T, d learnpath.Data, picker web.SkillPicker, coacher web.Coacher) *httptest.Server {
+	t.Helper()
+	return newServerMode(t, d, picker, coacher, web.AIOff)
+}
+
+// newServerMode is newServerFull with a chosen mode for the badge.
+func newServerMode(t *testing.T, d learnpath.Data, picker web.SkillPicker, coacher web.Coacher, mode web.AIMode) *httptest.Server {
 	t.Helper()
 	st, err := store.Open(context.Background(), ":memory:")
 	if err != nil {
@@ -78,7 +85,7 @@ func newServerFull(t *testing.T, d learnpath.Data, picker web.SkillPicker, coach
 		t.Fatalf("CreateUser: %v", err)
 	}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	ws, err := web.New(st, d.Graph, d.Roles, picker, coacher, logger)
+	ws, err := web.New(st, d.Graph, d.Roles, picker, coacher, mode, logger)
 	if err != nil {
 		t.Fatalf("web.New: %v", err)
 	}

@@ -8,6 +8,7 @@ import (
 	learnpath "github.com/infodatasciencelab/learnpath-go"
 	"github.com/infodatasciencelab/learnpath-go/internal/profile"
 	"github.com/infodatasciencelab/learnpath-go/internal/store"
+	"github.com/infodatasciencelab/learnpath-go/internal/web"
 )
 
 // Each case opens a fresh in-memory store, runs its own setup, then seeds.
@@ -105,6 +106,36 @@ func TestResolveMode(t *testing.T) {
 			}
 			if (warning != "") != tt.wantWarning {
 				t.Errorf("warning = %q, want a warning: %v", warning, tt.wantWarning)
+			}
+		})
+	}
+}
+
+// Each case resolves the mode first, as main does, then maps it to the badge.
+func TestAIMode(t *testing.T) {
+	tests := []struct {
+		name   string
+		env    string
+		hasKey bool
+		want   web.AIMode
+	}{
+		{name: "unset with a key is live", env: "", hasKey: true, want: web.AILive},
+		{name: "unset without a key is off for lack of a key", env: "", hasKey: false, want: web.AIOffNoKey},
+		{name: "live without a key is off for lack of a key", env: "live", hasKey: false, want: web.AIOffNoKey},
+		{name: "live with a key is live", env: "live", hasKey: true, want: web.AILive},
+		{name: "off with a key is a choice", env: "off", hasKey: true, want: web.AIOff},
+		{name: "off without a key is still a choice", env: "off", hasKey: false, want: web.AIOff},
+		{name: "fail with a key", env: "fail", hasKey: true, want: web.AIFail},
+		{name: "fail without a key", env: "fail", hasKey: false, want: web.AIFail},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			mode, _, err := resolveMode(tt.env, tt.hasKey)
+			if err != nil {
+				t.Fatalf("resolveMode: %v", err)
+			}
+			if got := aiMode(tt.env, mode, tt.hasKey); got != tt.want {
+				t.Errorf("aiMode = %q, want %q", got, tt.want)
 			}
 		})
 	}

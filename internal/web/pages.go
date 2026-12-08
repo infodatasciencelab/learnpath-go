@@ -27,10 +27,11 @@ type pageData struct {
 	Roles   []roles.Role
 	Levels  []int
 	Error   string
+	AI      aiBadge // the mode the server started with; rendering never calls the model
 }
 
 func (s *Server) newPage(title string, userID int64) pageData {
-	return pageData{Title: title, UserID: userID, Skills: s.byName, Roles: s.roles,
+	return pageData{Title: title, UserID: userID, AI: s.badge, Skills: s.byName, Roles: s.roles,
 		Levels: []int{1, 2, 3, 4, 5}}
 }
 

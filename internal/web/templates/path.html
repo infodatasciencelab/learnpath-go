@@ -70,7 +70,7 @@
     <br><strong>Pitfalls:</strong>
     <ul>{{range .Pitfalls}}<li>{{.}}</li>{{end}}</ul>
     <strong>First exercise:</strong> {{.Exercise}}
-    <br><span class="muted">Coaching source: {{.Source}}</span>
+    <br>{{template "sourceTag" .Source}}
   </td></tr>
   {{end}}
   {{end}}

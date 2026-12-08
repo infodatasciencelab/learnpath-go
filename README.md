@@ -72,8 +72,13 @@ created on first start.
 | `fail` | Every model call fails, so the fallback can be shown on purpose. |
 
 So setting the key is enough to use the agent. Any other value stops the
-server at startup. The startup log line shows the mode in use (`llm_mode=`);
-the key itself is never logged.
+server at startup. The startup log line shows the mode in use (`llm_mode=`,
+with `off-no-key` when off for lack of a key); the key itself is never logged.
+
+Every page shows the same mode in a badge at the right of the nav: "AI: live"
+(green), "AI: off" (grey), "AI: off (no API key)" (grey) or "AI: fail
+(simulated failure)" (amber). It is the mode the server started with, not a
+health check: rendering a page never calls the model.
 
 ### What works without an API key
 
@@ -90,8 +95,13 @@ LLM_MODE=fail go run ./cmd/learnpath
 
 Every model call fails, even with a key set. "Pick skills with the agent" then
 answers with `source: "fallback"` and the note `model call failed: forced
-failure (LLM_MODE=fail)`, and "Coach me" shows the fixed text with "Coaching
-source: fallback". With `LLM_MODE=off` the note says the model is off.
+failure (LLM_MODE=fail)`, and "Coach me" shows the fixed text. With
+`LLM_MODE=off` the note says the model is off.
+
+On the pages, picked skills and coaching carry a tag for their source: "by
+Claude" (green) for `llm`, "fallback, no AI" (amber) for `fallback`, whether
+the model failed or is off. The words say it too, so the colour is never the
+only signal.
 
 ## Pages
 

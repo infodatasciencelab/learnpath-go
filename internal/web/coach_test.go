@@ -204,7 +204,7 @@ func TestCoachPage(t *testing.T) {
 	}
 	page = readAll(t, do(t, srv, request{"GET", "/users/1/path", ""}))
 	want := coach.Fallback(coach.Input{Skill: "Golang", Target: 3, Strongest: coach.Strength{Name: "Python"}})
-	for _, s := range []string{"Analogy:", want.Pitfalls[1], "First exercise:", "Coaching source: fallback", "Coach again"} {
+	for _, s := range []string{"Analogy:", want.Pitfalls[1], "First exercise:", "fallback, no AI", "Coach again"} {
 		if !strings.Contains(page, s) {
 			t.Errorf("path page lacks %q", s)
 		}
