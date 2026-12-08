@@ -243,6 +243,18 @@ Copy the block below once per decision.
 - **Commits:** `8366b45`
 - **Looking back:**
 
+### D16. Send the model's thinking blocks back unchanged in the tool loop
+
+- **When:** day 5
+- **Area:** AI feature
+- **Context:** the first live smoke test fell back on both projects. Claude Haiku 5.5 thinks by default, its responses can contain `thinking` blocks, and the Guard rejected them as an unknown type. The SDK docs say a thinking block comes back with empty text and a `signature`, must be sent back unmodified with the tool results, and the history must stay append-only.
+- **Options considered:** keep the blocks and send them back unchanged; turn thinking off in the request; drop them in the Guard.
+- **Choice:** keep them. `llm.Block` carries `thinking` (text and signature) and `redacted_thinking` (data) as opaque fields, mapped both ways with the SDK's own types. The Guard requires a signature or data and caps each field at 256 KiB. The agent sends every response back as it came and reads only tool calls. The thinking text is never stored or logged. `max_tokens` per call goes from 1024 to 4096, because thinking counts toward it.
+- **Why:** it is the correct handling, and the reasoning should help most on the implied cases, where the agent has to beat the fallback. Turning thinking off would lose that; dropping the blocks edits the history, which the API rejects. In the rerun smoke test the model answered both projects: 6 skills in 2 turns (3.2 s) for the explicit one, 10 in 5 turns (10.8 s) for the implied one. Trade-off: more tokens per turn and a slower implied case.
+- **Agent's role:** the agent's smoke test found the failure, and it proposed the three options. I chose the first for the reasons above, and asked it to check the SDK docs before writing code and never to store or log the thinking text.
+- **Commits:** the commit that adds this entry
+- **Looking back:**
+
 ---
 
 ### Example

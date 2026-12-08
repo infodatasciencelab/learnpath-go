@@ -1,7 +1,8 @@
 # learnpath-go
 
 > **Draft** written during the unattended night run (see `docs/NIGHT-RUN.md`).
-> To be reviewed. The live agent has not been tested yet.
+> To be reviewed. The live agent has passed a two-project smoke test; the
+> live eval has not been run yet.
 
 A Go service that turns a developer's skills and goal into a learning path over
 the Proxify skill graph (`skills.json`, 100 skills). Built for the Proxify
@@ -213,8 +214,8 @@ spec is `docs/SPEC.md`.
 
 ## Known limits
 
-- The live agent has not been run yet: the prompt and limits are untested
-  against the real model.
+- The live agent has passed one smoke test on two projects; its prompt and
+  limits have not been measured with the live eval yet.
 - A skill that a new goal needs at a higher level, after its step was done, is
   reported but not added back to the path.
 - No authentication: anyone who can reach the server can see and change every

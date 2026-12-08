@@ -27,9 +27,10 @@ const (
 const (
 	MaxTurns     = 8
 	MaxPicks     = 12
-	MaxReasonLen = 200 // characters
-	maxTokens    = 1024
-	maxResults   = 15
+	MaxReasonLen = 200  // characters
+	maxTokens    = 4096 // thinking counts toward it, and 12 picks with reasons need ~1000
+
+	maxResults = 15
 )
 
 // Pick is one skill the project needs, at Level, with a short reason.
@@ -138,6 +139,8 @@ func (a *Agent) runLoop(ctx context.Context, project string) ([]Pick, int, error
 		if err != nil {
 			return nil, turn, err
 		}
+		// The whole response goes back as it came, thinking blocks included:
+		// the API rejects an edited history.
 		req.Messages = append(req.Messages, llm.Message{Role: llm.RoleAssistant, Content: resp.Content})
 		if resp.StopReason != llm.StopToolUse {
 			return nil, turn, fmt.Errorf("the model stopped without submitting skills")

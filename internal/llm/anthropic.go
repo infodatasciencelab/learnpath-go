@@ -28,7 +28,9 @@ func NewAnthropic(apiKey string, opts ...option.RequestOption) *Anthropic {
 }
 
 // Complete sends one Messages API request. tool_choice is left at its
-// default (auto) and there is no assistant prefill.
+// default (auto) and there is no assistant prefill. Thinking is left at the
+// model's default (adaptive on Claude Haiku 5.5); thinking blocks are mapped
+// both ways unchanged, so the caller can send them back.
 func (a *Anthropic) Complete(ctx context.Context, req Request) (Response, error) {
 	params := anthropic.MessageNewParams{
 		Model:     anthropic.Model(a.model),
@@ -64,6 +66,10 @@ func (a *Anthropic) Complete(ctx context.Context, req Request) (Response, error)
 			out.Content = append(out.Content, Block{Type: BlockText, Text: v.Text})
 		case anthropic.ToolUseBlock:
 			out.Content = append(out.Content, Block{Type: BlockToolUse, ID: v.ID, Name: v.Name, Input: v.Input})
+		case anthropic.ThinkingBlock:
+			out.Content = append(out.Content, Block{Type: BlockThinking, Thinking: v.Thinking, Signature: v.Signature})
+		case anthropic.RedactedThinkingBlock:
+			out.Content = append(out.Content, Block{Type: BlockRedactedThinking, Data: v.Data})
 		default:
 			// Kept with its type so the Guard rejects it.
 			out.Content = append(out.Content, Block{Type: b.Type})
@@ -82,6 +88,10 @@ func toParam(m Message) (anthropic.MessageParam, error) {
 			blocks = append(blocks, anthropic.NewToolUseBlock(b.ID, json.RawMessage(b.Input), b.Name))
 		case BlockToolResult:
 			blocks = append(blocks, anthropic.NewToolResultBlock(b.ToolUseID, b.Content, b.IsError))
+		case BlockThinking:
+			blocks = append(blocks, anthropic.NewThinkingBlock(b.Signature, b.Thinking))
+		case BlockRedactedThinking:
+			blocks = append(blocks, anthropic.NewRedactedThinkingBlock(b.Data))
 		default:
 			return anthropic.MessageParam{}, fmt.Errorf("cannot send block type %q", b.Type)
 		}

@@ -76,6 +76,15 @@ func TestPick(t *testing.T) {
 	valid := `{"skills": [{"skill_id": 14, "level": 3, "reason": "Stores messages."}, {"skill_id": 52, "level": 4, "reason": "The server is written in Go."}]}`
 	search := llmtest.ToolUse("t1", "search_skills", `{"query": "postgres"}`)
 	submit := func(id, input string) llmtest.Step { return llmtest.ToolUse(id, "submit_skills", input) }
+	// after puts blocks (such as thinking) before a scripted step's content.
+	after := func(st llmtest.Step, blocks ...llm.Block) llmtest.Step {
+		st.Response.Content = append(blocks, st.Response.Content...)
+		return st
+	}
+	thinking := func(text, sig string) llm.Block {
+		return llm.Block{Type: llm.BlockThinking, Thinking: text, Signature: sig}
+	}
+	redacted := llm.Block{Type: llm.BlockRedactedThinking, Data: "opaque-data"}
 
 	tests := []struct {
 		name       string
@@ -93,6 +102,18 @@ func TestPick(t *testing.T) {
 			steps:      []llmtest.Step{search, llmtest.ToolUse("t2", "skill_details", `{"skill_id": 14}`), submit("t3", valid)},
 			wantSource: agent.SourceLLM, wantNames: []string{"PostgreSQL", "Golang"},
 			wantCalls: 3, wantToolResult: `"name":"PostgreSQL","parent":{"id":92,"name":"SQL"}`},
+		{name: "thinking blocks go back unchanged, then a valid submission",
+			steps: []llmtest.Step{
+				after(search, thinking("", "sig-1")),
+				after(submit("t2", valid), thinking("a summary", "sig-2"))},
+			wantSource: agent.SourceLLM, wantNames: []string{"PostgreSQL", "Golang"},
+			wantCalls: 2, wantToolResult: `"name":"PostgreSQL"`},
+		{name: "redacted thinking goes back unchanged, then a valid submission",
+			steps: []llmtest.Step{
+				after(search, redacted, thinking("", "sig-1")),
+				submit("t2", valid)},
+			wantSource: agent.SourceLLM, wantNames: []string{"PostgreSQL", "Golang"},
+			wantCalls: 2, wantToolResult: `"name":"PostgreSQL"`},
 		{name: "an invalid submission is sent back once with its errors",
 			steps: []llmtest.Step{
 				submit("t1", `{"skills": [{"skill_id": 999999, "level": 9, "reason": ""}]}`),
@@ -175,6 +196,13 @@ func TestPick(t *testing.T) {
 			}
 			if res.Turns != tt.wantCalls {
 				t.Errorf("Turns = %d, want %d", res.Turns, tt.wantCalls)
+			}
+			// Messages run: project, response 0, results 0, response 1, ...
+			// Every response goes back exactly as it came, thinking included.
+			for k := 0; k+1 < len(reqs); k++ {
+				if got := reqs[k+1].Messages[1+2*k]; got.Role != llm.RoleAssistant || !reflect.DeepEqual(got.Content, tt.steps[k].Response.Content) {
+					t.Errorf("request %d sent back response %d as %+v, want it unchanged: %+v", k+1, k, got, tt.steps[k].Response.Content)
+				}
 			}
 			first := reqs[0]
 			if first.System == "" || len(first.Tools) != 3 || !strings.Contains(first.Messages[0].Content[0].Text, project) {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -46,6 +47,19 @@ func TestGuard(t *testing.T) {
 		{name: "tool_use with invalid JSON", step: resp(llm.StopToolUse, use("t1", "search_skills", `{"query":`)), wantErr: llm.ErrMalformed, wantMsg: "not valid JSON"},
 		{name: "tool_use input too long", step: resp(llm.StopToolUse, use("t1", "x", `"`+strings.Repeat("a", 16000)+`"`)), wantErr: llm.ErrMalformed, wantMsg: "tool input of"},
 		{name: "unexpected block type", step: resp(llm.StopEndTurn, llm.Block{Type: "image"}), wantErr: llm.ErrMalformed, wantMsg: `unexpected type "image"`},
+		{name: "thinking with empty text and a signature passes", step: resp(llm.StopToolUse,
+			llm.Block{Type: llm.BlockThinking, Signature: "sig"}, use("t1", "search_skills", `{"query":"go"}`))},
+		{name: "thinking with text passes", step: resp(llm.StopEndTurn, llm.Block{Type: llm.BlockThinking, Thinking: "a summary", Signature: "sig"}, text("x"))},
+		{name: "redacted_thinking passes", step: resp(llm.StopToolUse,
+			llm.Block{Type: llm.BlockRedactedThinking, Data: "opaque"}, use("t1", "search_skills", `{"query":"go"}`))},
+		{name: "thinking without a signature", step: resp(llm.StopEndTurn, llm.Block{Type: llm.BlockThinking, Thinking: "x"}),
+			wantErr: llm.ErrMalformed, wantMsg: "thinking signature missing"},
+		{name: "thinking signature too long", step: resp(llm.StopEndTurn, llm.Block{Type: llm.BlockThinking, Signature: strings.Repeat("s", 256<<10+1)}),
+			wantErr: llm.ErrMalformed, wantMsg: "thinking signature missing or too long"},
+		{name: "thinking text too long", step: resp(llm.StopEndTurn, llm.Block{Type: llm.BlockThinking, Signature: "sig", Thinking: strings.Repeat("t", 256<<10+1)}),
+			wantErr: llm.ErrMalformed, wantMsg: "thinking of"},
+		{name: "redacted_thinking without data", step: resp(llm.StopEndTurn, llm.Block{Type: llm.BlockRedactedThinking}),
+			wantErr: llm.ErrMalformed, wantMsg: "redacted_thinking data missing"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -55,8 +69,8 @@ func TestGuard(t *testing.T) {
 				if err != nil {
 					t.Fatalf("Complete: %v", err)
 				}
-				if got.StopReason != tt.step.Response.StopReason {
-					t.Errorf("StopReason = %q, want %q", got.StopReason, tt.step.Response.StopReason)
+				if !reflect.DeepEqual(got, tt.step.Response) {
+					t.Errorf("response = %+v, want it unchanged: %+v", got, tt.step.Response)
 				}
 				return
 			}

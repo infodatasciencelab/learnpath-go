@@ -13,14 +13,21 @@ import (
 
 // Block types.
 const (
-	BlockText       = "text"
-	BlockToolUse    = "tool_use"
-	BlockToolResult = "tool_result"
+	BlockText             = "text"
+	BlockToolUse          = "tool_use"
+	BlockToolResult       = "tool_result"
+	BlockThinking         = "thinking"
+	BlockRedactedThinking = "redacted_thinking"
 )
 
 // Block is one piece of message content. Which fields are set depends on Type:
 // text uses Text; tool_use uses ID, Name and Input; tool_result uses
-// ToolUseID, Content and IsError.
+// ToolUseID, Content and IsError; thinking uses Thinking and Signature;
+// redacted_thinking uses Data.
+//
+// Thinking blocks are opaque: the model's reasoning, which must go back to
+// the model unmodified, in the same place, with the tool results that follow
+// it. Nothing else may read, store or log them.
 type Block struct {
 	Type      string
 	Text      string
@@ -30,6 +37,9 @@ type Block struct {
 	ToolUseID string
 	Content   string
 	IsError   bool
+	Thinking  string
+	Signature string
+	Data      string
 }
 
 // Message roles.
@@ -98,6 +108,9 @@ const (
 	maxInputLen  = 16000
 	maxIDLen     = 200
 	maxToolNames = 64
+	// maxOpaqueLen bounds each field of a thinking block (text, signature,
+	// redacted data). The text is empty unless summaries are asked for.
+	maxOpaqueLen = 256 << 10
 )
 
 // Guard wraps an Advisor: every call gets a deadline, and the response is
@@ -155,6 +168,18 @@ func checkContent(blocks []Block) error {
 				return fmt.Errorf("block %d: tool input of %d bytes, at most %d", i, len(b.Input), maxInputLen)
 			case !json.Valid(b.Input):
 				return fmt.Errorf("block %d: tool input is not valid JSON", i)
+			}
+		case BlockThinking:
+			// The text may be empty (the default): the signature carries it.
+			switch {
+			case b.Signature == "" || len(b.Signature) > maxOpaqueLen:
+				return fmt.Errorf("block %d: thinking signature missing or too long", i)
+			case len(b.Thinking) > maxOpaqueLen:
+				return fmt.Errorf("block %d: thinking of %d bytes, at most %d", i, len(b.Thinking), maxOpaqueLen)
+			}
+		case BlockRedactedThinking:
+			if b.Data == "" || len(b.Data) > maxOpaqueLen {
+				return fmt.Errorf("block %d: redacted_thinking data missing or too long", i)
 			}
 		default:
 			return fmt.Errorf("block %d: unexpected type %q", i, b.Type)

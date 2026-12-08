@@ -110,7 +110,8 @@ depend on hand-typed line numbers, and can't be reviewed as a diff.
 ## AI rules
 
 - Model `claude-haiku-5-5` via the official Go SDK. No assistant prefill;
-  `tool_choice` auto only.
+  `tool_choice` auto only. Thinking stays at the model's default; thinking
+  blocks go back to the model unchanged and are never stored or logged.
 - Every LLM call goes through one `Guard` around the `Advisor` interface:
   context deadline, low SDK retries (wall clock = timeout × (retries+1)),
   check `StopReason` (refusal, max_tokens) before reading content, validate
